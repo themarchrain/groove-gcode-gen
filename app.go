@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"groove-gcode-gen/internal/cam"
+	"groove-gcode-gen/internal/config"
+	"groove-gcode-gen/internal/model"
+)
+
+type App struct {
+	ctx context.Context
+}
+
+func NewApp() *App {
+	return &App{}
+}
+
+func (a *App) startup(ctx context.Context) {
+	a.ctx = ctx
+}
+
+// Calculate 校验参数并生成刀路与 G 代码
+func (a *App) Calculate(params model.GrooveParams) model.CalculateResult {
+	return cam.Calculate(params)
+}
+
+// ExportGCode 调起原生保存对话框并写入 CRLF 纯文本 G 代码。
+func (a *App) ExportGCode(gcodeText string, defaultName string) (string, error) {
+	if strings.TrimSpace(gcodeText) == "" {
+		return "", fmt.Errorf("没有可导出的 G 代码")
+	}
+	if strings.TrimSpace(defaultName) == "" {
+		defaultName = "groove_gcode.nc"
+	}
+
+	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+		Title:                "导出 G 代码",
+		DefaultFilename:      defaultName,
+		Filters:              exportFileFilters(),
+		CanCreateDirectories: true,
+	})
+	if err != nil {
+		return "", fmt.Errorf("打开保存对话框失败：%w", err)
+	}
+	if path == "" {
+		return "", nil
+	}
+	if err := writeGCodeFile(path, gcodeText); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// LoadPreset 读取上次保存的参数；首次启动返回默认参数。
+func (a *App) LoadPreset() (model.GrooveParams, error) {
+	return config.LoadPreset()
+}
+
+// SavePreset 持久化当前表单参数。
+func (a *App) SavePreset(params model.GrooveParams) error {
+	return config.SavePreset(params)
+}
+
+func exportFileFilters() []wailsruntime.FileFilter {
+	return []wailsruntime.FileFilter{
+		{DisplayName: "NC 数控程序 (*.nc)", Pattern: "*.nc"},
+		{DisplayName: "文本文件 (*.txt)", Pattern: "*.txt"},
+		{DisplayName: "所有文件 (*.*)", Pattern: "*.*"},
+	}
+}
+
+func writeGCodeFile(path string, gcodeText string) error {
+	content := normalizeCRLF(gcodeText)
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return fmt.Errorf("写入 G 代码文件失败：%w", err)
+	}
+	return nil
+}
+
+func normalizeCRLF(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	text = strings.TrimRight(text, "\n")
+	if text == "" {
+		return ""
+	}
+	return strings.ReplaceAll(text, "\n", "\r\n") + "\r\n"
+}

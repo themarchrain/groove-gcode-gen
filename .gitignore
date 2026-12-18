@@ -1,0 +1,28 @@
+# Build outputs
+/build/
+/frontend/dist/
+*.exe
+*.msi
+*.dmg
+
+# Dependencies
+node_modules/
+
+# Wails frontend dependency cache
+/frontend/package.json.md5
+
+# Test and coverage artifacts
+*.test
+*.out
+coverage.*
+
+# Local environment and editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+.vscode/
+.idea/
+.vs/
+*.suo
+*.user

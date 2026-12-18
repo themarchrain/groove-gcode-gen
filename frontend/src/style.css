@@ -1,0 +1,79 @@
+:root {
+  --bg-app: #f4f6f9;
+  --bg-panel: #ffffff;
+  --border-subtle: #e2e8f0;
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-pressed: #1e40af;
+  --color-error: #dc2626;
+  --color-warning: #d97706;
+  --color-success: #059669;
+  --canvas-bg: #0b1120;
+  --canvas-grid: #1e293b;
+  --canvas-stock: #475569;
+  --canvas-target: #e2e8f0;
+  --canvas-allowance: #f59e0b;
+  --canvas-g00: #64748b;
+  --canvas-g01: #22d3ee;
+  --canvas-active: #fb7185;
+  --canvas-tool-body: rgba(56, 189, 248, 0.28);
+  --canvas-tool-edge: #34d399;
+  --font-sans: "Lato", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+  --font-mono: "Fira Code", "Consolas", "Courier New", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+html {
+  background-color: var(--bg-app);
+}
+
+body {
+  overflow: hidden;
+  color: #1e293b;
+  background-color: var(--bg-app);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font-family: inherit;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+  background-color: #cbd5e1;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
