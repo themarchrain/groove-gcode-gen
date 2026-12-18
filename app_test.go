@@ -8,6 +8,20 @@ import (
 	"testing"
 )
 
+func TestExportGCodeRequiresInitializedContext(t *testing.T) {
+	app := NewApp()
+	path, err := app.ExportGCode("G00 X52.500 Z3.000", "test.nc")
+	if err == nil {
+		t.Fatal("ExportGCode() error = nil, want error when context is not initialized")
+	}
+	if !strings.Contains(err.Error(), "尚未初始化") {
+		t.Fatalf("ExportGCode() error = %q, want initialized-context message", err)
+	}
+	if path != "" {
+		t.Fatalf("ExportGCode() path = %q, want empty", path)
+	}
+}
+
 func TestExportFileFiltersOrder(t *testing.T) {
 	filters := exportFileFilters()
 	want := []struct {

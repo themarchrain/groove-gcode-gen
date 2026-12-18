@@ -104,6 +104,25 @@ func TestLoadPresetRejectsCorruptJSON(t *testing.T) {
 	}
 }
 
+func TestLoadPresetFillsMissingKeysWithDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "last_preset.json")
+	if err := os.WriteFile(path, []byte(`{"dMajor":"51.2","feed":"0.2","safeRetract":false}`), 0o644); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+
+	got, err := loadPresetFrom(path)
+	if err != nil {
+		t.Fatalf("loadPresetFrom() error = %v", err)
+	}
+	want := DefaultParams()
+	want.D = "51.2"
+	want.Feed = "0.2"
+	want.SafeRetract = false
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("loadPresetFrom() = %#v, want %#v", got, want)
+	}
+}
+
 func TestPresetPathUsesUserConfigDir(t *testing.T) {
 	path, err := presetPath()
 	if err != nil {

@@ -38,6 +38,9 @@ func (a *App) ExportGCode(gcodeText string, defaultName string) (string, error) 
 	if strings.TrimSpace(defaultName) == "" {
 		defaultName = "groove_gcode.nc"
 	}
+	if a.ctx == nil {
+		return "", fmt.Errorf("应用上下文尚未初始化，无法打开保存对话框")
+	}
 
 	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
 		Title:                "导出 G 代码",

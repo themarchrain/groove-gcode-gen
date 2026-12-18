@@ -70,7 +70,7 @@ func loadPresetFrom(path string) (model.GrooveParams, error) {
 		return model.GrooveParams{}, fmt.Errorf("读取本地预设失败：%w", err)
 	}
 
-	var params model.GrooveParams
+	params := DefaultParams()
 	if err := json.Unmarshal(data, &params); err != nil {
 		return model.GrooveParams{}, fmt.Errorf("解析本地预设失败：%w", err)
 	}

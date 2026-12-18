@@ -9,6 +9,8 @@ import (
 	"groove-gcode-gen/internal/model"
 )
 
+const maxTotalSteps = 100000
+
 type stepEmitter struct {
 	steps   []model.ToolStep
 	lines   []string
@@ -22,11 +24,14 @@ func newStepEmitter(feedTxt string) *stepEmitter {
 	return &stepEmitter{feedTxt: feedTxt}
 }
 
-func (e *stepEmitter) emit(moveType model.MoveType, phase string, layerIndex int, toZ, toX decimal.Decimal) {
+func (e *stepEmitter) emit(moveType model.MoveType, phase string, layerIndex int, toZ, toX decimal.Decimal) bool {
 	z := round3(toZ)
 	x := round3(toX)
 	if e.hasPos && z.Equal(e.curZ) && x.Equal(e.curX) {
-		return
+		return true
+	}
+	if len(e.steps) >= maxTotalSteps {
+		return false
 	}
 
 	fromZ, fromX := decimal.Zero, decimal.Zero
@@ -70,6 +75,21 @@ func (e *stepEmitter) emit(moveType model.MoveType, phase string, layerIndex int
 	})
 	e.lines = append(e.lines, line)
 	e.curZ, e.curX, e.hasPos = z, x, true
+	return true
+}
+
+func stepLimitExceededResult() model.CalculateResult {
+	return model.CalculateResult{
+		Valid: false,
+		Issues: []model.ValidationIssue{
+			{
+				Level:   model.LevelError,
+				Field:   "",
+				Code:    "ERR_STEP_LIMIT_EXCEEDED",
+				Message: "刀路总步数超过 100,000 步安全上限，请增大每层切深 n 或横向步距 S 后重试",
+			},
+		},
+	}
 }
 
 func computeOffsets(p parsedParams) (offsetRight, offsetLeft decimal.Decimal) {
@@ -153,7 +173,9 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 	res.Geometry = buildGeometryPreview(p, xTarget, offsetRight, offsetLeft)
 
 	emitter := newStepEmitter(formatFeed(p.feed))
-	emitter.emit(model.MoveG00, "approach", 0, p.zStart, p.d.Add(two))
+	if !emitter.emit(model.MoveG00, "approach", 0, p.zStart, p.d.Add(two)) {
+		return stepLimitExceededResult()
+	}
 
 	xCur := p.d
 	xPrev := p.d
@@ -193,10 +215,16 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 		retract := retractDiameter(target, xPrev, p)
 		cutCount := 0
 
-		emitter.emit(model.MoveG00, "approach", layerIndex, zMid, emitter.curX)
-		emitter.emit(model.MoveG01, "plunge_mid", layerIndex, zMid, target)
+		if !emitter.emit(model.MoveG00, "approach", layerIndex, zMid, emitter.curX) {
+			return stepLimitExceededResult()
+		}
+		if !emitter.emit(model.MoveG01, "plunge_mid", layerIndex, zMid, target) {
+			return stepLimitExceededResult()
+		}
 		cutCount++
-		emitter.emit(model.MoveG00, "retract", layerIndex, zMid, retract)
+		if !emitter.emit(model.MoveG00, "retract", layerIndex, zMid, retract) {
+			return stepLimitExceededResult()
+		}
 
 		zWalk := zMid
 		for zWalk.Sub(zProgMin).GreaterThan(minStepEps) {
@@ -204,9 +232,15 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 			if zNext.Sub(zProgMin).LessThanOrEqual(minStepEps) {
 				zNext = zProgMin
 			}
-			emitter.emit(model.MoveG00, "step_left", layerIndex, zNext, retract)
-			emitter.emit(model.MoveG01, "step_left", layerIndex, zNext, target)
-			emitter.emit(model.MoveG00, "step_left", layerIndex, zNext, retract)
+			if !emitter.emit(model.MoveG00, "step_left", layerIndex, zNext, retract) {
+				return stepLimitExceededResult()
+			}
+			if !emitter.emit(model.MoveG01, "step_left", layerIndex, zNext, target) {
+				return stepLimitExceededResult()
+			}
+			if !emitter.emit(model.MoveG00, "retract", layerIndex, zNext, retract) {
+				return stepLimitExceededResult()
+			}
 			cutCount++
 			zWalk = zNext
 		}
@@ -218,9 +252,15 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 				if zProgMax.Sub(zNext).LessThanOrEqual(minStepEps) {
 					zNext = zProgMax
 				}
-				emitter.emit(model.MoveG00, "step_right", layerIndex, zNext, retract)
-				emitter.emit(model.MoveG01, "step_right", layerIndex, zNext, target)
-				emitter.emit(model.MoveG00, "step_right", layerIndex, zNext, retract)
+				if !emitter.emit(model.MoveG00, "step_right", layerIndex, zNext, retract) {
+					return stepLimitExceededResult()
+				}
+				if !emitter.emit(model.MoveG01, "step_right", layerIndex, zNext, target) {
+					return stepLimitExceededResult()
+				}
+				if !emitter.emit(model.MoveG00, "retract", layerIndex, zNext, retract) {
+					return stepLimitExceededResult()
+				}
 				cutCount++
 				zWalk = zNext
 			}
@@ -248,8 +288,12 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 	}
 
 	exitX := p.d.Add(hundred)
-	emitter.emit(model.MoveG00, "exit", 0, emitter.curZ, exitX)
-	emitter.emit(model.MoveG00, "exit", 0, hundred, exitX)
+	if !emitter.emit(model.MoveG00, "exit", 0, emitter.curZ, exitX) {
+		return stepLimitExceededResult()
+	}
+	if !emitter.emit(model.MoveG00, "exit", 0, hundred, exitX) {
+		return stepLimitExceededResult()
+	}
 
 	res.Steps = emitter.steps
 	res.GCodeLines = emitter.lines

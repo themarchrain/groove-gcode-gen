@@ -42,7 +42,7 @@ func formatCoord(d decimal.Decimal) string {
 }
 
 func formatFeed(d decimal.Decimal) string {
-	s := d.String()
+	s := d.Round(4).String()
 	if !strings.Contains(s, ".") {
 		s += ".0"
 	}

@@ -927,6 +927,139 @@ func TestTC09_ValidationErrors(t *testing.T) {
 	})
 }
 
+func TestMinimumResolutionValidation(t *testing.T) {
+	cases := []struct {
+		name    string
+		mutate  func(p *model.GrooveParams)
+		code    string
+		field   string
+		message string
+	}{
+		{
+			name:    "layer depth below 0.001",
+			mutate:  func(p *model.GrooveParams) { p.LayerDepth = "0.0009" },
+			code:    "ERR_N_MIN_RESOLUTION",
+			field:   "layerDepth",
+			message: "每层切深 n 不能小于最小分辨率 0.001 mm",
+		},
+		{
+			name:    "step over below 0.001",
+			mutate:  func(p *model.GrooveParams) { p.StepOver = "0.0009" },
+			code:    "ERR_STEP_MIN_RESOLUTION",
+			field:   "stepOver",
+			message: "横向步距 S 不能小于最小分辨率 0.001 mm",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := standardParams()
+			tc.mutate(&p)
+			_, issues, hasError := validate(p)
+			if !hasError {
+				t.Fatalf("expected validate() to report error, issues=%+v", issues)
+			}
+			is, ok := issueByCode(issues, tc.code)
+			if !ok {
+				t.Fatalf("missing issue code %s: %+v", tc.code, issues)
+			}
+			if is.Level != model.LevelError || is.Field != tc.field || is.Message != tc.message {
+				t.Fatalf("issue = %+v, want error field=%q message=%q", is, tc.field, tc.message)
+			}
+		})
+	}
+
+	boundaries := []struct {
+		name   string
+		mutate func(p *model.GrooveParams)
+	}{
+		{name: "layer depth equals 0.001", mutate: func(p *model.GrooveParams) { p.LayerDepth = "0.001" }},
+		{name: "step over equals 0.001", mutate: func(p *model.GrooveParams) { p.StepOver = "0.001" }},
+	}
+	for _, tc := range boundaries {
+		t.Run(tc.name, func(t *testing.T) {
+			p := standardParams()
+			tc.mutate(&p)
+			_, issues, hasError := validate(p)
+			if hasError {
+				t.Fatalf("expected validate() to accept 0.001, issues=%+v", issues)
+			}
+		})
+	}
+}
+
+func TestUpwardRetractStepsUseRetractPhase(t *testing.T) {
+	cases := map[string]model.GrooveParams{
+		"standard": standardParams(),
+		"safe retract": func() model.GrooveParams {
+			p := standardParams()
+			p.LayerDepth = "2.5"
+			return p
+		}(),
+	}
+	for name, p := range cases {
+		t.Run(name, func(t *testing.T) {
+			res := Calculate(p)
+			assertValid(t, res)
+			assertStepsConsistent(t, res)
+
+			retractCount := 0
+			for i := 1; i < len(res.Steps); i++ {
+				prev, cur := res.Steps[i-1], res.Steps[i]
+				if prev.MoveType == model.MoveG01 &&
+					cur.MoveType == model.MoveG00 &&
+					cur.ToZ == cur.FromZ &&
+					cur.ToX > cur.FromX {
+					retractCount++
+					if cur.Phase != "retract" {
+						t.Fatalf("step %d after cut is upward retract but phase = %q, want retract", i, cur.Phase)
+					}
+				}
+			}
+			if retractCount == 0 {
+				t.Fatal("expected at least one upward retract step")
+			}
+		})
+	}
+}
+
+func TestStepLimitExceededClearsResult(t *testing.T) {
+	p := model.GrooveParams{
+		D:             "100",
+		SmallD:        "99",
+		L1:            "1",
+		L2:            "70",
+		N1:            "1",
+		N2:            "68",
+		W:             "2.0",
+		LayerDepth:    "1",
+		StepOver:      "0.001",
+		Allowance:     "0",
+		Feed:          "0.1",
+		ZStart:        "3.0",
+		AllowanceMode: model.AllowanceHorizontal,
+		SafeRetract:   true,
+	}
+	res := Calculate(p)
+	if res.Valid {
+		t.Fatal("expected result to be invalid when step limit is exceeded")
+	}
+	is, ok := issueByCode(res.Issues, "ERR_STEP_LIMIT_EXCEEDED")
+	if !ok {
+		t.Fatalf("missing ERR_STEP_LIMIT_EXCEEDED issue: %+v", res.Issues)
+	}
+	if is.Level != model.LevelError {
+		t.Fatalf("step limit issue level = %q, want error", is.Level)
+	}
+	wantMsg := "刀路总步数超过 100,000 步安全上限，请增大每层切深 n 或横向步距 S 后重试"
+	if is.Message != wantMsg {
+		t.Fatalf("step limit message = %q, want %q", is.Message, wantMsg)
+	}
+	if res.Geometry != nil || len(res.Layers) != 0 || len(res.Steps) != 0 ||
+		len(res.GCodeLines) != 0 || res.GCodeText != "" || res.LayerCount != 0 || res.TotalCuts != 0 {
+		t.Fatalf("step limit result must clear all generated output: %+v", res)
+	}
+}
+
 func TestWarnings(t *testing.T) {
 	t.Run("z start not positive", func(t *testing.T) {
 		p := standardParams()
@@ -1016,6 +1149,13 @@ func TestFeedFormatting(t *testing.T) {
 		{"1", "F1.0"},
 		{"1.00", "F1.0"},
 		{"0.125", "F0.125"},
+		{"0.15000000000000002", "F0.15"},
+		{"0.12000000000000001", "F0.12"},
+		{"0.14000000000000001", "F0.14"},
+		{"0.123456", "F0.1235"},
+		{"0.10001", "F0.1"},
+		{"1.99999", "F2.0"},
+		{"2.5000000000000004", "F2.5"},
 	}
 	for _, tc := range cases {
 		p := standardParams()
