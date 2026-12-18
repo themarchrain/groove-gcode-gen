@@ -9,11 +9,22 @@ import {
   useMessage,
 } from 'naive-ui'
 import {
+  CloseOutline,
+  CopyOutline,
   FlaskOutline,
   InformationCircleOutline,
   RefreshOutline,
+  RemoveOutline,
   ShieldCheckmarkOutline,
+  SquareOutline,
 } from '@vicons/ionicons5'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import {
+  Quit,
+  WindowIsMaximised,
+  WindowMinimise,
+  WindowToggleMaximise,
+} from '../../wailsjs/runtime/runtime'
 import {
   createDefaultParams,
   createTestCaseParams,
@@ -31,6 +42,42 @@ const emit = defineEmits<{
 }>()
 
 const message = useMessage()
+const isMaximised = ref(false)
+
+function hasRuntime(): boolean {
+  return Boolean((window as unknown as { runtime?: unknown }).runtime)
+}
+
+function syncMaximisedState() {
+  if (!hasRuntime()) {
+    return
+  }
+  WindowIsMaximised()
+    .then((value) => {
+      isMaximised.value = value
+    })
+    .catch(() => {})
+}
+
+function handleMinimise() {
+  if (hasRuntime()) {
+    WindowMinimise()
+  }
+}
+
+function handleToggleMaximise() {
+  if (!hasRuntime()) {
+    return
+  }
+  WindowToggleMaximise()
+  window.setTimeout(syncMaximisedState, 80)
+}
+
+function handleClose() {
+  if (hasRuntime()) {
+    Quit()
+  }
+}
 
 function handleModeChange(value: string | number) {
   const mode: AllowanceMode = value === 'normal' ? 'normal' : 'horizontal'
@@ -48,19 +95,19 @@ function resetDefaults() {
   emit('replace-params', createDefaultParams())
   message.info('已恢复默认参数')
 }
+
+onMounted(() => {
+  syncMaximisedState()
+  window.addEventListener('resize', syncMaximisedState)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncMaximisedState)
+})
 </script>
 
 <template>
   <header class="header-bar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-      <h1 class="brand-title">外圆倒梯形细腰槽粗加工 G 代码生成工具</h1>
-    </div>
-
     <div class="header-actions">
       <div class="mode-switch">
         <span class="mode-label">余量口径</span>
@@ -119,6 +166,26 @@ function resetDefaults() {
         SafeRetract 开启时，每层切深 n ≥ 2.0 mm 会按上一层直径 + 2.0 mm 自动抬高抬刀高度，避免 G00 横移撞刀。
       </NTooltip>
     </div>
+
+    <div class="win-controls">
+      <button type="button" class="win-btn" aria-label="最小化" @click="handleMinimise">
+        <NIcon size="16"><RemoveOutline /></NIcon>
+      </button>
+      <button
+        type="button"
+        class="win-btn"
+        :aria-label="isMaximised ? '还原' : '最大化'"
+        @click="handleToggleMaximise"
+      >
+        <NIcon size="16">
+          <CopyOutline v-if="isMaximised" />
+          <SquareOutline v-else />
+        </NIcon>
+      </button>
+      <button type="button" class="win-btn is-close" aria-label="关闭" @click="handleClose">
+        <NIcon size="16"><CloseOutline /></NIcon>
+      </button>
+    </div>
   </header>
 </template>
 
@@ -130,66 +197,11 @@ function resetDefaults() {
   justify-content: space-between;
   gap: 12px;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 0 0 12px;
   overflow: hidden;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.brand {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-}
-
-.brand-mark {
-  display: flex;
-  flex: 0 0 24px;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  width: 24px;
-  height: 24px;
-  padding: 5px 4px;
-  background: linear-gradient(145deg, #2563eb, #1e40af);
-  border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.28);
-}
-
-.brand-mark span {
-  display: block;
-  width: 3px;
-  background: #ffffff;
-  border-radius: 1px;
-}
-
-.brand-mark span:nth-child(1) {
-  height: 8px;
-  opacity: 0.75;
-}
-
-.brand-mark span:nth-child(2) {
-  height: 5px;
-  opacity: 0.95;
-}
-
-.brand-mark span:nth-child(3) {
-  height: 11px;
-  opacity: 0.85;
-}
-
-.brand-title {
-  margin: 0;
-  overflow: hidden;
-  color: #0f172a;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  --wails-draggable: drag;
 }
 
 .header-actions {
@@ -197,6 +209,44 @@ function resetDefaults() {
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
+  --wails-draggable: no-drag;
+}
+
+.win-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  margin-left: auto;
+  --wails-draggable: no-drag;
+}
+
+.win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  color: #475569;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.win-btn:hover {
+  background: #e2e8f0;
+}
+
+.win-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.win-btn.is-close:hover {
+  color: #ffffff;
+  background: #e81123;
 }
 
 .mode-switch {

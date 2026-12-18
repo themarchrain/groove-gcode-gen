@@ -18,6 +18,7 @@ func main() {
 
 	err := wails.Run(&options.App{
 		Title:     "外圆倒梯形细腰槽粗加工 G 代码生成工具",
+		Frameless: true,
 		Width:     1360,
 		Height:    840,
 		MinWidth:  1120,
