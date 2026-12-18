@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref, watch, type Ref } from 'vue'
 import type { CalculateResult, ToolStep } from '../types/cam'
 
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 5, 10] as const
@@ -272,9 +272,11 @@ export function usePlayback(result: Ref<CalculateResult | null>) {
     { flush: 'sync' },
   )
 
-  onBeforeUnmount(() => {
-    haltAnimation()
-  })
+  if (getCurrentInstance()) {
+    onBeforeUnmount(() => {
+      haltAnimation()
+    })
+  }
 
   return {
     isPlaying,
@@ -288,6 +290,7 @@ export function usePlayback(result: Ref<CalculateResult | null>) {
     currentLineNumber,
     currentZ,
     currentX,
+    advance,
     togglePlay,
     replay,
     nextStep,

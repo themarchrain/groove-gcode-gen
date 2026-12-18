@@ -593,16 +593,29 @@ function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: Geometr
   const maxX = Math.max(...lowerPolygon.map((p) => p.x)) + 6
   const minY = Math.min(...lowerPolygon.map((p) => p.y)) - 6
   const maxY = Math.max(...lowerPolygon.map((p) => p.y)) + 6
-  const height = maxY - minY
   const spacing = 10
-  ctx.strokeStyle = 'rgba(100, 116, 139, 0.22)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  for (let offset = -height; offset <= maxX - minX + height; offset += spacing) {
-    ctx.moveTo(minX + offset, maxY)
-    ctx.lineTo(minX + offset + height, minY)
+  const clipMinX = Math.max(0, minX)
+  const clipMaxX = Math.min(view.width, maxX)
+  const clipMinY = Math.max(0, minY)
+  const clipMaxY = Math.min(view.height, maxY)
+  if (clipMinX <= clipMaxX && clipMinY <= clipMaxY) {
+    const baseSum = minX + minY
+    const firstIndex = Math.ceil((clipMinX + clipMinY - baseSum) / spacing)
+    const lastIndex = Math.floor((clipMaxX + clipMaxY - baseSum) / spacing)
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.22)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    for (let k = firstIndex; k <= lastIndex; k++) {
+      const lineSum = baseSum + k * spacing
+      const startX = Math.max(clipMinX, lineSum - clipMaxY)
+      const endX = Math.min(clipMaxX, lineSum - clipMinY)
+      if (startX <= endX) {
+        ctx.moveTo(startX, lineSum - startX)
+        ctx.lineTo(endX, lineSum - endX)
+      }
+    }
+    ctx.stroke()
   }
-  ctx.stroke()
   ctx.restore()
 
   ctx.beginPath()

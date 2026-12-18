@@ -4,6 +4,7 @@ import { NButton, NIcon, NTag, useMessage } from 'naive-ui'
 import { CopyOutline, DocumentTextOutline, DownloadOutline } from '@vicons/ionicons5'
 import { ExportGCode } from '../../wailsjs/go/main/App'
 import type { CalculateResult } from '../types/cam'
+import { normalizeGCodeForClipboard } from '../utils/gcodeText'
 
 interface CodeToken {
   text: string
@@ -173,7 +174,7 @@ async function handleCopy() {
     return
   }
   try {
-    await copyToClipboard(props.result.gcodeText)
+    await copyToClipboard(normalizeGCodeForClipboard(props.result.gcodeText))
     message.success(`已复制 ${lines.value.length} 行 G 代码到剪贴板`)
   } catch {
     message.error('复制失败，请手动选择代码复制')

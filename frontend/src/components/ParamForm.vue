@@ -13,6 +13,11 @@ import {
 } from 'naive-ui'
 import { ConstructOutline } from '@vicons/ionicons5'
 import type { GrooveParams, NumericField, ParamField, ValidationIssue } from '../types/cam'
+import {
+  formatNumberDisplay,
+  normalizeNumberValue,
+  parseNumberDisplay,
+} from '../utils/numberFormat'
 
 interface NumberFieldDef {
   field: NumericField
@@ -104,30 +109,6 @@ function hasFieldError(field: NumericField): boolean {
   return Boolean(fieldError(field))
 }
 
-function formatNumberDisplay(value: number | null): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return ''
-  }
-  const normalized = Object.is(value, -0) ? 0 : value
-  const raw = String(normalized)
-  if (!/[eE]/.test(raw)) {
-    return raw
-  }
-  return normalized.toLocaleString('en-US', {
-    useGrouping: false,
-    maximumFractionDigits: 12,
-  })
-}
-
-function parseNumberDisplay(input: string): number | null {
-  const normalized = input.replace(/,/g, '').trim()
-  if (!normalized || normalized === '-' || normalized === '.') {
-    return null
-  }
-  const parsed = Number(normalized)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
 function numberValue(field: NumericField): number | null {
   const raw = props.params[field].trim()
   if (!raw) {
@@ -138,7 +119,11 @@ function numberValue(field: NumericField): number | null {
 }
 
 function handleNumberUpdate(field: NumericField, value: number | null) {
-  emit('update-field', field, value === null ? '' : formatNumberDisplay(value))
+  emit(
+    'update-field',
+    field,
+    value === null ? '' : formatNumberDisplay(normalizeNumberValue(value)),
+  )
 }
 
 function handleSafeRetractUpdate(value: boolean) {
@@ -161,7 +146,6 @@ function handleFieldWheel(event: WheelEvent) {
   const wrapper = event.currentTarget as HTMLElement | null
   const active = document.activeElement
   if (wrapper && active instanceof HTMLElement && wrapper.contains(active)) {
-    event.preventDefault()
     active.blur()
   }
 }
