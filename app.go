@@ -70,6 +70,18 @@ func (a *App) SavePreset(params model.GrooveParams) error {
 	return config.SavePreset(params)
 }
 
+func (a *App) ShouldShowWelcome() (bool, error) {
+	state, err := config.LoadUIState()
+	if err != nil {
+		return true, err
+	}
+	return !state.WelcomeDismissed, nil
+}
+
+func (a *App) DismissWelcome() error {
+	return config.SaveUIState(config.UIState{WelcomeDismissed: true})
+}
+
 func exportFileFilters() []wailsruntime.FileFilter {
 	return []wailsruntime.FileFilter{
 		{DisplayName: "NC 数控程序 (*.nc)", Pattern: "*.nc"},

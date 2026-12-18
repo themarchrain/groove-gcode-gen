@@ -4,8 +4,12 @@ import {model} from '../models';
 
 export function Calculate(arg1:model.GrooveParams):Promise<model.CalculateResult>;
 
+export function DismissWelcome():Promise<void>;
+
 export function ExportGCode(arg1:string,arg2:string):Promise<string>;
 
 export function LoadPreset():Promise<model.GrooveParams>;
 
 export function SavePreset(arg1:model.GrooveParams):Promise<void>;
+
+export function ShouldShowWelcome():Promise<boolean>;

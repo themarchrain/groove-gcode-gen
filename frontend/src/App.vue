@@ -9,6 +9,7 @@ import ToolpathCanvas from './components/ToolpathCanvas.vue'
 import PlaybackControls from './components/PlaybackControls.vue'
 import GCodeViewer from './components/GCodeViewer.vue'
 import SafetyBanner from './components/SafetyBanner.vue'
+import WelcomeDialog from './components/WelcomeDialog.vue'
 import { usePlayback } from './composables/usePlayback'
 import { camThemeOverrides } from './theme/naiveTheme'
 import {
@@ -229,6 +230,7 @@ onMounted(async () => {
 
         <SafetyBanner />
       </div>
+      <WelcomeDialog />
     </NMessageProvider>
   </NConfigProvider>
 </template>

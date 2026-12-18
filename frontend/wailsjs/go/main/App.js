@@ -6,6 +6,10 @@ export function Calculate(arg1) {
   return window['go']['main']['App']['Calculate'](arg1);
 }
 
+export function DismissWelcome() {
+  return window['go']['main']['App']['DismissWelcome']();
+}
+
 export function ExportGCode(arg1, arg2) {
   return window['go']['main']['App']['ExportGCode'](arg1, arg2);
 }
@@ -16,4 +20,8 @@ export function LoadPreset() {
 
 export function SavePreset(arg1) {
   return window['go']['main']['App']['SavePreset'](arg1);
+}
+
+export function ShouldShowWelcome() {
+  return window['go']['main']['App']['ShouldShowWelcome']();
 }

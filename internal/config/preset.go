@@ -35,12 +35,16 @@ func DefaultParams() model.GrooveParams {
 	}
 }
 
-func presetPath() (string, error) {
+func configPath(fileName string) (string, error) {
 	userConfigDir, err := os.UserConfigDir()
 	if err != nil {
 		return "", fmt.Errorf("获取用户配置目录失败：%w", err)
 	}
-	return filepath.Join(userConfigDir, configDirName, presetFileName), nil
+	return filepath.Join(userConfigDir, configDirName, fileName), nil
+}
+
+func presetPath() (string, error) {
+	return configPath(presetFileName)
 }
 
 // LoadPreset 读取上次保存的参数，文件不存在时返回默认参数。
