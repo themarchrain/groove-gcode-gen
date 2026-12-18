@@ -128,7 +128,7 @@ func TestPresetPathUsesUserConfigDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("presetPath() error = %v", err)
 	}
-	if !strings.HasSuffix(filepath.ToSlash(path), "groove-gcode-gen/last_preset.json") {
-		t.Fatalf("presetPath() = %q, want suffix groove-gcode-gen/last_preset.json", path)
+	if !strings.HasSuffix(filepath.ToSlash(path), "GrooveCode/last_preset.json") {
+		t.Fatalf("presetPath() = %q, want suffix GrooveCode/last_preset.json", path)
 	}
 }

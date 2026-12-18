@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	configDirName  = "groove-gcode-gen"
+	configDirName  = "GrooveCode"
 	presetFileName = "last_preset.json"
 )
 

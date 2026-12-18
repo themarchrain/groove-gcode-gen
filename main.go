@@ -17,7 +17,7 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:     "外圆倒梯形细腰槽粗加工 G 代码生成工具",
+		Title:     "GrooveCode",
 		Frameless: true,
 		Width:     1360,
 		Height:    840,
