@@ -30,6 +30,10 @@ export function GetSkippedUpdateVersion() {
   return window['go']['main']['App']['GetSkippedUpdateVersion']();
 }
 
+export function GetUpdateProvider() {
+  return window['go']['main']['App']['GetUpdateProvider']();
+}
+
 export function LoadPreset() {
   return window['go']['main']['App']['LoadPreset']();
 }

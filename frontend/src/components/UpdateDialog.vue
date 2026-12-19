@@ -155,6 +155,18 @@ async function handleUpdate() {
   }
 }
 
+function openWithInfo(nextInfo: update.Info) {
+  checked = true
+  info.value = nextInfo
+  phase.value = 'prompt'
+  errorMessage.value = ''
+  skipVersion.value = false
+  progress.value = { downloaded: 0, total: 0, percent: -1 }
+  show.value = true
+}
+
+defineExpose({ openWithInfo })
+
 watch(
   () => props.enabled,
   (enabled) => {

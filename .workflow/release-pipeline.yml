@@ -7,6 +7,9 @@ triggers:
       prefix:
         - v
 commitMessage: ''
+variables:
+  global:
+    - RELEASE_TOKEN
 stages:
   - name: stage-build
     displayName: Build Windows NSIS Installer
@@ -55,15 +58,16 @@ stages:
               export PATH="/opt/node/bin:$PATH"
             fi
 
-            # 安装与 GitHub Actions 一致的 Wails CLI
+            # 安装与 GitHub Actions 一致的 Wails CLI（国内网络走 goproxy.cn）
+            export GOPROXY="https://goproxy.cn,direct"
             export GOPATH="${GOPATH:-$(go env GOPATH)}"
             export PATH="$GOPATH/bin:$PATH"
             if ! command -v wails >/dev/null 2>&1; then
               go install github.com/wailsapp/wails/v2/cmd/wails@v2.12.0
             fi
 
-            # 安装前端依赖
-            (cd frontend && npm ci)
+            # 安装前端依赖（国内网络走 npmmirror）
+            (cd frontend && npm ci --registry=https://registry.npmmirror.com)
 
             # 同步 wails.json 中的 productVersion
             node -e "const fs=require('fs');const p='wails.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.info.productVersion=process.argv[1];fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')" "$VERSION"

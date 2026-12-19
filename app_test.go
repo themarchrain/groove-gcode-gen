@@ -12,6 +12,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"groove-gcode-gen/internal/config"
+	"groove-gcode-gen/internal/update"
 )
 
 func withExportStubs(
@@ -103,6 +104,16 @@ func TestWriteGCodeFileEmptyInput(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("empty input file content = %q, want empty", got)
+	}
+}
+
+func TestGetUpdateProviderReturnsDefaultProvider(t *testing.T) {
+	got := NewApp().GetUpdateProvider()
+	if got != string(update.DefaultProvider) {
+		t.Fatalf("GetUpdateProvider() = %q, want %q", got, string(update.DefaultProvider))
+	}
+	if got == "" {
+		t.Fatal("GetUpdateProvider() = empty, want provider name")
 	}
 }
 

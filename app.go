@@ -131,6 +131,10 @@ func (a *App) GetAppVersion() string {
 	return appVersion
 }
 
+func (a *App) GetUpdateProvider() string {
+	return string(update.DefaultProvider)
+}
+
 func (a *App) CheckForUpdates() (update.Info, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()

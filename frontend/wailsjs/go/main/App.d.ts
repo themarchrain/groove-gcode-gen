@@ -17,6 +17,8 @@ export function GetAppVersion():Promise<string>;
 
 export function GetSkippedUpdateVersion():Promise<string>;
 
+export function GetUpdateProvider():Promise<string>;
+
 export function LoadPreset():Promise<model.GrooveParams>;
 
 export function SavePreset(arg1:model.GrooveParams):Promise<void>;

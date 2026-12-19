@@ -39,6 +39,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'update-field', field: 'allowanceMode', value: AllowanceMode): void
   (e: 'replace-params', value: GrooveParams): void
+  (e: 'open-about'): void
 }>()
 
 const message = useMessage()
@@ -94,6 +95,10 @@ function loadTestCase() {
 function resetDefaults() {
   emit('replace-params', createDefaultParams())
   message.info('已恢复默认参数')
+}
+
+function openAbout() {
+  emit('open-about')
 }
 
 onMounted(() => {
@@ -167,24 +172,35 @@ onBeforeUnmount(() => {
       </NTooltip>
     </div>
 
-    <div class="win-controls">
-      <button type="button" class="win-btn" aria-label="最小化" @click="handleMinimise">
-        <NIcon size="16"><RemoveOutline /></NIcon>
-      </button>
-      <button
-        type="button"
-        class="win-btn"
-        :aria-label="isMaximised ? '还原' : '最大化'"
-        @click="handleToggleMaximise"
-      >
-        <NIcon size="16">
-          <CopyOutline v-if="isMaximised" />
-          <SquareOutline v-else />
-        </NIcon>
-      </button>
-      <button type="button" class="win-btn is-close" aria-label="关闭" @click="handleClose">
-        <NIcon size="16"><CloseOutline /></NIcon>
-      </button>
+    <div class="header-right">
+      <NTooltip trigger="hover" placement="bottom-end">
+        <template #trigger>
+          <button type="button" class="about-btn" aria-label="关于与更新" @click="openAbout">
+            <NIcon size="16"><InformationCircleOutline /></NIcon>
+          </button>
+        </template>
+        关于与更新
+      </NTooltip>
+
+      <div class="win-controls">
+        <button type="button" class="win-btn" aria-label="最小化" @click="handleMinimise">
+          <NIcon size="16"><RemoveOutline /></NIcon>
+        </button>
+        <button
+          type="button"
+          class="win-btn"
+          :aria-label="isMaximised ? '还原' : '最大化'"
+          @click="handleToggleMaximise"
+        >
+          <NIcon size="16">
+            <CopyOutline v-if="isMaximised" />
+            <SquareOutline v-else />
+          </NIcon>
+        </button>
+        <button type="button" class="win-btn is-close" aria-label="关闭" @click="handleClose">
+          <NIcon size="16"><CloseOutline /></NIcon>
+        </button>
+      </div>
     </div>
   </header>
 </template>
@@ -212,11 +228,43 @@ onBeforeUnmount(() => {
   --wails-draggable: no-drag;
 }
 
+.header-right {
+  display: flex;
+  flex: 0 0 auto;
+  align-self: stretch;
+  align-items: stretch;
+  margin-left: auto;
+  --wails-draggable: no-drag;
+}
+
+.about-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 100%;
+  padding: 0;
+  color: #475569;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.about-btn:hover {
+  background: #e2e8f0;
+}
+
+.about-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
 .win-controls {
   display: flex;
   flex: 0 0 auto;
   align-self: stretch;
-  margin-left: auto;
   --wails-draggable: no-drag;
 }
 

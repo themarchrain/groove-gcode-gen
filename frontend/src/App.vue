@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { NConfigProvider, NMessageProvider, dateZhCN, zhCN } from 'naive-ui'
 import { Calculate, LoadPreset, SavePreset } from '../wailsjs/go/main/App'
+import type { update } from '../wailsjs/go/models'
 import HeaderBar from './components/HeaderBar.vue'
 import GrooveDiagramSvg from './components/GrooveDiagramSvg.vue'
 import ParamForm from './components/ParamForm.vue'
@@ -11,6 +12,7 @@ import GCodeViewer from './components/GCodeViewer.vue'
 import SafetyBanner from './components/SafetyBanner.vue'
 import WelcomeDialog from './components/WelcomeDialog.vue'
 import UpdateDialog from './components/UpdateDialog.vue'
+import AboutDialog from './components/AboutDialog.vue'
 import { usePlayback } from './composables/usePlayback'
 import { camThemeOverrides } from './theme/naiveTheme'
 import {
@@ -29,6 +31,9 @@ const calculating = ref(false)
 const activeField = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const canvasRef = ref<InstanceType<typeof ToolpathCanvas> | null>(null)
+const welcomeRef = ref<InstanceType<typeof WelcomeDialog> | null>(null)
+const updateRef = ref<InstanceType<typeof UpdateDialog> | null>(null)
+const aboutRef = ref<InstanceType<typeof AboutDialog> | null>(null)
 const welcomeResolved = ref(false)
 
 const {
@@ -147,6 +152,18 @@ function handleResetView() {
   canvasRef.value?.resetView()
 }
 
+function openAbout() {
+  aboutRef.value?.open()
+}
+
+function handleAboutUpdateAvailable(info: update.Info) {
+  updateRef.value?.openWithInfo(info)
+}
+
+function handleAboutShowWelcome() {
+  welcomeRef.value?.open()
+}
+
 onMounted(async () => {
   if (!hasWailsBridge()) {
     return
@@ -172,6 +189,7 @@ onMounted(async () => {
           :params="params"
           @update-field="handleUpdateField"
           @replace-params="handleReplaceParams"
+          @open-about="openAbout"
         />
 
         <div class="workspace">
@@ -232,8 +250,13 @@ onMounted(async () => {
 
         <SafetyBanner />
       </div>
-      <WelcomeDialog @resolved="welcomeResolved = true" />
-      <UpdateDialog :enabled="welcomeResolved" />
+      <WelcomeDialog ref="welcomeRef" @resolved="welcomeResolved = true" />
+      <UpdateDialog ref="updateRef" :enabled="welcomeResolved" />
+      <AboutDialog
+        ref="aboutRef"
+        @update-available="handleAboutUpdateAvailable"
+        @show-welcome="handleAboutShowWelcome"
+      />
     </NMessageProvider>
   </NConfigProvider>
 </template>

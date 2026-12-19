@@ -47,6 +47,13 @@ async function handleStart() {
   show.value = false
 }
 
+function open() {
+  dontShowAgain.value = false
+  show.value = true
+}
+
+defineExpose({ open })
+
 onMounted(async () => {
   if (!hasWailsBridge()) {
     show.value = true
