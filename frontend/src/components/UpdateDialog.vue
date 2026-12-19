@@ -410,9 +410,25 @@ onBeforeUnmount(() => {
   border-top: 1px solid #e2e8f0;
 }
 
+.update-footer :deep(.n-checkbox) {
+  align-items: center;
+  line-height: 1;
+}
+
+.update-footer :deep(.n-checkbox .n-checkbox-box-wrapper) {
+  height: var(--n-size);
+}
+
+.update-footer :deep(.n-checkbox .n-checkbox-box) {
+  top: 0;
+}
+
 .update-footer :deep(.n-checkbox__label) {
+  padding-top: 0;
+  padding-bottom: 0;
   color: #475569;
   font-size: 12px;
+  line-height: 1.2;
 }
 
 .update-actions {
