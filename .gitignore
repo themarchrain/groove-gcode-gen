@@ -35,3 +35,6 @@ Desktop.ini
 .vs/
 *.suo
 *.user
+
+# Local icon candidates
+/assets/
