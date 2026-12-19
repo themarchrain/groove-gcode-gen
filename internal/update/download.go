@@ -48,18 +48,19 @@ func Prepare(ctx context.Context, source Source, currentVersion, destDir string,
 		return PreparedUpdate{}, fmt.Errorf("安装包文件名无效")
 	}
 
+	checksumURL := checksumAssetURL(release.Assets)
+	if checksumURL == "" {
+		return PreparedUpdate{}, fmt.Errorf("更新发布缺少 SHA256SUMS.txt，无法校验安装包完整性")
+	}
+	expectedHash, err := fetchExpectedHash(ctx, source, checksumURL, installerName)
+	if err != nil {
+		return PreparedUpdate{}, err
+	}
+
 	if err := os.MkdirAll(destDir, 0o755); err != nil {
 		return PreparedUpdate{}, fmt.Errorf("创建更新目录失败：%w", err)
 	}
 	removeExistingFiles(destDir)
-
-	expectedHash := ""
-	if checksumURL := checksumAssetURL(release.Assets); checksumURL != "" {
-		expectedHash, err = fetchExpectedHash(ctx, source, checksumURL, installerName)
-		if err != nil {
-			return PreparedUpdate{}, err
-		}
-	}
 
 	targetPath := filepath.Join(destDir, installerName)
 	partPath := targetPath + ".part"
@@ -120,7 +121,7 @@ func Prepare(ctx context.Context, source Source, currentVersion, destDir string,
 	}
 
 	actualHash := hex.EncodeToString(hasher.Sum(nil))
-	if expectedHash != "" && !strings.EqualFold(actualHash, expectedHash) {
+	if !strings.EqualFold(actualHash, expectedHash) {
 		return PreparedUpdate{}, fmt.Errorf("更新安装包校验失败")
 	}
 	if onProgress != nil && lastPercent != 100 {

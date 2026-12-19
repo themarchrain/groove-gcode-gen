@@ -88,13 +88,7 @@ func TestPrepareRejectsChecksumMismatch(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "校验失败") {
 		t.Fatalf("Prepare() error = %v, want checksum error", err)
 	}
-	entries, readErr := os.ReadDir(destDir)
-	if readErr != nil {
-		t.Fatalf("ReadDir() error = %v", readErr)
-	}
-	if len(entries) != 0 {
-		t.Fatalf("destDir entries = %v, want empty after failed verification", entries)
-	}
+	assertNoUpdateFiles(t, destDir)
 }
 
 func TestPrepareRejectsMissingChecksumEntry(t *testing.T) {
@@ -111,9 +105,11 @@ func TestPrepareRejectsMissingChecksumEntry(t *testing.T) {
 			"https://example.test/SHA256SUMS.txt": []byte(strings.Repeat("a", 64) + "  Other.exe\n"),
 		},
 	}
-	if _, err := Prepare(context.Background(), source, "0.0.1", filepath.Join(t.TempDir(), "updates"), nil); err == nil {
+	destDir := filepath.Join(t.TempDir(), "updates")
+	if _, err := Prepare(context.Background(), source, "0.0.1", destDir, nil); err == nil {
 		t.Fatal("Prepare() error = nil, want missing checksum entry error")
 	}
+	assertNoUpdateFiles(t, destDir)
 }
 
 func TestPrepareReturnsNoUpdateError(t *testing.T) {
@@ -124,7 +120,7 @@ func TestPrepareReturnsNoUpdateError(t *testing.T) {
 	}
 }
 
-func TestPrepareSkipsVerificationWhenChecksumAssetAbsent(t *testing.T) {
+func TestPrepareRejectsMissingChecksumAsset(t *testing.T) {
 	source := stubSource{
 		release: Release{
 			TagName: "v0.0.2",
@@ -136,12 +132,49 @@ func TestPrepareSkipsVerificationWhenChecksumAssetAbsent(t *testing.T) {
 			"https://example.test/installer.exe": []byte("installer-without-checksum"),
 		},
 	}
-	prepared, err := Prepare(context.Background(), source, "0.0.1", filepath.Join(t.TempDir(), "updates"), nil)
-	if err != nil {
-		t.Fatalf("Prepare() error = %v", err)
+
+	destDir := filepath.Join(t.TempDir(), "updates")
+	_, err := Prepare(context.Background(), source, "0.0.1", destDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "SHA256SUMS.txt") {
+		t.Fatalf("Prepare() error = %v, want missing SHA256SUMS.txt error", err)
 	}
-	if _, err := os.Stat(prepared.InstallerPath); err != nil {
-		t.Fatalf("installer file missing: %v", err)
+	assertNoUpdateFiles(t, destDir)
+}
+
+func TestPrepareRejectsMalformedChecksumValue(t *testing.T) {
+	source := stubSource{
+		release: Release{
+			TagName: "v0.0.2",
+			Assets: []Asset{
+				{Name: testInstallerName, BrowserDownloadURL: "https://example.test/installer.exe"},
+				{Name: "SHA256SUMS.txt", BrowserDownloadURL: "https://example.test/SHA256SUMS.txt"},
+			},
+		},
+		assets: map[string][]byte{
+			"https://example.test/installer.exe":  []byte("installer"),
+			"https://example.test/SHA256SUMS.txt": []byte("not-a-sha256  " + testInstallerName + "\n"),
+		},
+	}
+
+	destDir := filepath.Join(t.TempDir(), "updates")
+	_, err := Prepare(context.Background(), source, "0.0.1", destDir, nil)
+	if err == nil || !strings.Contains(err.Error(), "校验文件格式无效") {
+		t.Fatalf("Prepare() error = %v, want malformed checksum error", err)
+	}
+	assertNoUpdateFiles(t, destDir)
+}
+
+func assertNoUpdateFiles(t *testing.T, destDir string) {
+	t.Helper()
+	entries, err := os.ReadDir(destDir)
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil {
+		t.Fatalf("ReadDir() error = %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("destDir entries = %v, want no leftover files", entries)
 	}
 }
 
