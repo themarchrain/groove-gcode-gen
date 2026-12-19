@@ -300,15 +300,10 @@ onMounted(async () => {
 
 .welcome-footer :deep(.n-checkbox) {
   align-items: center;
-  line-height: 1;
 }
 
 .welcome-footer :deep(.n-checkbox .n-checkbox-box-wrapper) {
   height: var(--n-size);
-}
-
-.welcome-footer :deep(.n-checkbox .n-checkbox-box) {
-  top: 0;
 }
 
 .welcome-footer :deep(.n-checkbox__label) {
@@ -316,7 +311,7 @@ onMounted(async () => {
   padding-bottom: 0;
   color: #475569;
   font-size: 12px;
-  line-height: 1.2;
+  line-height: 1;
 }
 
 .welcome-footer .n-button {
