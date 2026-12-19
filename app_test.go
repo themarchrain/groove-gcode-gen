@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,5 +78,52 @@ func TestWriteGCodeFileEmptyInput(t *testing.T) {
 	}
 	if len(got) != 0 {
 		t.Fatalf("empty input file content = %q, want empty", got)
+	}
+}
+
+func TestShowMainWindowSkipsWhenContextUninitialized(t *testing.T) {
+	calls := 0
+	originalUnminimise := windowUnminimise
+	originalShow := windowShow
+	windowUnminimise = func(context.Context) { calls++ }
+	windowShow = func(context.Context) { calls++ }
+	t.Cleanup(func() {
+		windowUnminimise = originalUnminimise
+		windowShow = originalShow
+	})
+
+	NewApp().showMainWindow()
+	if calls != 0 {
+		t.Fatalf("window runtime calls = %d, want 0 without context", calls)
+	}
+}
+
+func TestShowMainWindowUnminimisesThenShows(t *testing.T) {
+	originalUnminimise := windowUnminimise
+	originalShow := windowShow
+	var sequence []string
+	ctx := context.WithValue(context.Background(), struct{}{}, "app")
+	windowUnminimise = func(got context.Context) {
+		if got != ctx {
+			t.Fatalf("WindowUnminimise ctx mismatch")
+		}
+		sequence = append(sequence, "unminimise")
+	}
+	windowShow = func(got context.Context) {
+		if got != ctx {
+			t.Fatalf("WindowShow ctx mismatch")
+		}
+		sequence = append(sequence, "show")
+	}
+	t.Cleanup(func() {
+		windowUnminimise = originalUnminimise
+		windowShow = originalShow
+	})
+
+	app := NewApp()
+	app.ctx = ctx
+	app.showMainWindow()
+	if len(sequence) != 2 || sequence[0] != "unminimise" || sequence[1] != "show" {
+		t.Fatalf("window runtime sequence = %v, want [unminimise show]", sequence)
 	}
 }

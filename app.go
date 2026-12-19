@@ -20,12 +20,25 @@ type App struct {
 	ctx context.Context
 }
 
+var (
+	windowUnminimise = wailsruntime.WindowUnminimise
+	windowShow       = wailsruntime.WindowShow
+)
+
 func NewApp() *App {
 	return &App{}
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+func (a *App) showMainWindow() {
+	if a.ctx == nil {
+		return
+	}
+	windowUnminimise(a.ctx)
+	windowShow(a.ctx)
 }
 
 // Calculate 校验参数并生成刀路与 G 代码

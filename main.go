@@ -30,6 +30,12 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 244, G: 246, B: 249, A: 255},
 		OnStartup:        app.startup,
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId: "groove-gcode-gen",
+			OnSecondInstanceLaunch: func(options.SecondInstanceData) {
+				app.showMainWindow()
+			},
+		},
 		Bind: []interface{}{
 			app,
 		},
