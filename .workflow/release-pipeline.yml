@@ -1,0 +1,118 @@
+version: '1.0'
+name: release-pipeline
+displayName: Release Build (Windows amd64)
+triggers:
+  push:
+    tags:
+      prefix:
+        - v
+commitMessage: ''
+stages:
+  - name: stage-build
+    displayName: Build Windows NSIS Installer
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: build@golang
+        name: build_windows_amd64
+        displayName: Build Windows amd64 Installer
+        golangVersion: '1.23'
+        commands:
+          - set -euo pipefail
+          - |
+            RAW_TAG="${GITEE_BRANCH:-}"
+            if [[ ! "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "发布标签必须形如 vX.Y.Z，当前为: ${RAW_TAG:-<empty>}"
+              exit 1
+            fi
+            VERSION="${RAW_TAG#v}"
+            echo "Resolved version: $VERSION"
+
+            # 安装 NSIS (makensis) 用于 Linux 交叉打包 Windows 安装程序
+            if ! command -v makensis >/dev/null 2>&1; then
+              if command -v apt-get >/dev/null 2>&1; then
+                apt-get update && apt-get install -y nsis curl xz-utils
+              elif command -v yum >/dev/null 2>&1; then
+                yum install -y nsis curl xz
+              else
+                echo "未检测到 apt-get 或 yum，无法自动安装 nsis"
+                exit 1
+              fi
+            fi
+
+            # 安装 Node.js 24（若当前环境缺失或版本低于 20）
+            NEED_NODE=1
+            if command -v node >/dev/null 2>&1; then
+              NODE_MAJOR=$(node -p "process.versions.node.split('.')[0]")
+              if [ "$NODE_MAJOR" -ge 20 ]; then
+                NEED_NODE=0
+              fi
+            fi
+            if [ "$NEED_NODE" -eq 1 ]; then
+              curl -fsSL "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz" -o /tmp/node.tar.xz
+              mkdir -p /opt/node
+              tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1
+              export PATH="/opt/node/bin:$PATH"
+            fi
+
+            # 安装与 GitHub Actions 一致的 Wails CLI
+            export GOPATH="${GOPATH:-$(go env GOPATH)}"
+            export PATH="$GOPATH/bin:$PATH"
+            if ! command -v wails >/dev/null 2>&1; then
+              go install github.com/wailsapp/wails/v2/cmd/wails@v2.12.0
+            fi
+
+            # 安装前端依赖
+            (cd frontend && npm ci)
+
+            # 同步 wails.json 中的 productVersion
+            node -e "const fs=require('fs');const p='wails.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.info.productVersion=process.argv[1];fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')" "$VERSION"
+
+            # 交叉编译 Windows amd64 NSIS 安装包
+            wails build -clean -platform windows/amd64 -trimpath -ldflags "-s -w -X main.appVersion=${VERSION}" -nsis
+
+            BUILT="build/bin/GrooveCode-amd64-installer.exe"
+            if [ ! -f "$BUILT" ]; then
+              echo "未找到安装包: $BUILT"
+              exit 1
+            fi
+
+            mkdir -p dist
+            TARGET="dist/GrooveCode-${VERSION}-amd64-installer.exe"
+            cp "$BUILT" "$TARGET"
+            HASH=$(sha256sum "$TARGET" | awk '{print $1}')
+            LEAF=$(basename "$TARGET")
+            printf "%s  %s\n" "$HASH" "$LEAF" > dist/SHA256SUMS.txt
+            ls -lh dist/
+            if [ -n "${GITEE_PARAMS:-}" ]; then
+              echo "BUILD_VERSION=${VERSION}" >> "$GITEE_PARAMS"
+            fi
+        artifacts:
+          - name: BUILD_ARTIFACT
+            path:
+              - ./dist
+        caches:
+          - ~/.npm
+          - /go/pkg/mod
+        strategy: {}
+
+  - name: stage-publish
+    displayName: Publish Artifacts
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: publish@general_artifacts
+        name: publish_general_artifacts
+        displayName: Upload to Default Artifact Repository
+        dependArtifact: BUILD_ARTIFACT
+        artifactRepository: default
+        artifactName: GrooveCode-windows-amd64
+        strategy: {}
+      - step: publish@release_artifacts
+        name: publish_release_artifacts
+        displayName: Publish Release Artifact
+        dependArtifact: GrooveCode-windows-amd64
+        artifactRepository: release
+        version: '0.0.1.0'
+        autoIncrement: true
+        strategy: {}
