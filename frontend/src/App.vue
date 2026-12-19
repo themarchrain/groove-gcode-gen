@@ -183,7 +183,7 @@ onMounted(async () => {
     :date-locale="dateZhCN"
     :theme-overrides="camThemeOverrides"
   >
-    <NMessageProvider>
+    <NMessageProvider :max="3">
       <div class="app-shell">
         <HeaderBar
           :params="params"
