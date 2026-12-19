@@ -30,6 +30,25 @@ type Info struct {
 	DownloadURL    string `json:"downloadUrl"`
 }
 
+type Provider string
+
+const (
+	ProviderGitee  Provider = "gitee"
+	ProviderGitHub Provider = "github"
+
+	// DefaultProvider 默认更新渠道开关（保留 GitHub 实现，默认走 Gitee）
+	DefaultProvider Provider = ProviderGitee
+)
+
+func NewDefaultSource() Source {
+	switch DefaultProvider {
+	case ProviderGitHub:
+		return NewGitHubSource(DefaultGitHubRepository)
+	default:
+		return NewGiteeSource(DefaultGiteeRepository)
+	}
+}
+
 type Source interface {
 	Latest(ctx context.Context) (Release, error)
 	OpenAsset(ctx context.Context, url string) (io.ReadCloser, int64, error)

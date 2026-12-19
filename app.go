@@ -97,7 +97,7 @@ func (a *App) GetAppVersion() string {
 func (a *App) CheckForUpdates() (update.Info, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	return update.Check(ctx, update.NewGitHubSource(update.DefaultGitHubRepository), appVersion)
+	return update.Check(ctx, update.NewDefaultSource(), appVersion)
 }
 
 func (a *App) GetSkippedUpdateVersion() (string, error) {
@@ -135,7 +135,7 @@ func (a *App) DownloadAndInstallUpdate() error {
 	defer cancel()
 	prepared, err := update.Prepare(
 		ctx,
-		update.NewGitHubSource(update.DefaultGitHubRepository),
+		update.NewDefaultSource(),
 		appVersion,
 		updatesDir,
 		func(progress update.Progress) {
