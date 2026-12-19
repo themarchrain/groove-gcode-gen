@@ -20,7 +20,11 @@ func TestLoadUIStateMissingFileReturnsDefaults(t *testing.T) {
 
 func TestSaveAndLoadUIStateRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "GrooveCode", "ui_state.json")
-	want := UIState{WelcomeDismissed: true, SkippedVersion: "0.0.2"}
+	want := UIState{
+		WelcomeDismissed: true,
+		SkippedVersion:   "0.0.2",
+		LastExportDir:    `D:\cnc\exports`,
+	}
 
 	if err := saveUIStateTo(path, want); err != nil {
 		t.Fatalf("saveUIStateTo() error = %v", err)
@@ -35,7 +39,7 @@ func TestSaveAndLoadUIStateRoundTrip(t *testing.T) {
 	}
 }
 
-func TestLoadUIStateWithoutSkippedVersionKeepsZeroValue(t *testing.T) {
+func TestLoadUIStateWithoutOptionalFieldsKeepsZeroValues(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ui_state.json")
 	if err := os.WriteFile(path, []byte(`{"welcomeDismissed":true}`), 0o644); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)
@@ -45,8 +49,23 @@ func TestLoadUIStateWithoutSkippedVersionKeepsZeroValue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadUIStateFrom() error = %v", err)
 	}
-	if !got.WelcomeDismissed || got.SkippedVersion != "" {
-		t.Fatalf("loadUIStateFrom() = %#v, want dismissed with empty skipped version", got)
+	if !got.WelcomeDismissed || got.SkippedVersion != "" || got.LastExportDir != "" {
+		t.Fatalf("loadUIStateFrom() = %#v, want dismissed with empty optional fields", got)
+	}
+}
+
+func TestLoadUIStateWithoutLastExportDirKeepsZeroValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ui_state.json")
+	if err := os.WriteFile(path, []byte(`{"welcomeDismissed":true,"skippedVersion":"0.0.2"}`), 0o644); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+
+	got, err := loadUIStateFrom(path)
+	if err != nil {
+		t.Fatalf("loadUIStateFrom() error = %v", err)
+	}
+	if !got.WelcomeDismissed || got.SkippedVersion != "0.0.2" || got.LastExportDir != "" {
+		t.Fatalf("loadUIStateFrom() = %#v, want dismissed with skipped version and empty last export dir", got)
 	}
 }
 

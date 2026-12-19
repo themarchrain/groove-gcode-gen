@@ -21,6 +21,9 @@ type App struct {
 }
 
 var (
+	saveFileDialog   = wailsruntime.SaveFileDialog
+	loadUIState      = config.LoadUIState
+	saveUIState      = config.SaveUIState
 	windowUnminimise = wailsruntime.WindowUnminimise
 	windowShow       = wailsruntime.WindowShow
 )
@@ -58,12 +61,18 @@ func (a *App) ExportGCode(gcodeText string, defaultName string) (string, error) 
 		return "", fmt.Errorf("应用上下文尚未初始化，无法打开保存对话框")
 	}
 
-	path, err := wailsruntime.SaveFileDialog(a.ctx, wailsruntime.SaveDialogOptions{
+	state, stateErr := loadUIState()
+	options := wailsruntime.SaveDialogOptions{
 		Title:                "导出 G 代码",
 		DefaultFilename:      defaultName,
 		Filters:              exportFileFilters(),
 		CanCreateDirectories: true,
-	})
+	}
+	if stateErr == nil {
+		options.DefaultDirectory = existingDirectory(state.LastExportDir)
+	}
+
+	path, err := saveFileDialog(a.ctx, options)
 	if err != nil {
 		return "", fmt.Errorf("打开保存对话框失败：%w", err)
 	}
@@ -73,7 +82,22 @@ func (a *App) ExportGCode(gcodeText string, defaultName string) (string, error) 
 	if err := writeGCodeFile(path, gcodeText); err != nil {
 		return "", err
 	}
+	if stateErr == nil {
+		state.LastExportDir = filepath.Dir(path)
+		_ = saveUIState(state)
+	}
 	return path, nil
+}
+
+func existingDirectory(path string) string {
+	if path == "" {
+		return ""
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.IsDir() {
+		return ""
+	}
+	return path
 }
 
 // LoadPreset 读取上次保存的参数；首次启动返回默认参数。

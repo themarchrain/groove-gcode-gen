@@ -13,6 +13,7 @@ const uiStateFileName = "ui_state.json"
 type UIState struct {
 	WelcomeDismissed bool   `json:"welcomeDismissed"`
 	SkippedVersion   string `json:"skippedVersion,omitempty"`
+	LastExportDir    string `json:"lastExportDir,omitempty"`
 }
 
 func LoadUIState() (UIState, error) {
