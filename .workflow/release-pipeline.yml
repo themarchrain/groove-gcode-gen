@@ -87,6 +87,43 @@ stages:
             if [ -n "${GITEE_PARAMS:-}" ]; then
               echo "BUILD_VERSION=${VERSION}" >> "$GITEE_PARAMS"
             fi
+
+            # 发布到 Gitee Releases（与客户端 internal/update/gitee.go 更新源对齐）
+            if [ -z "${GITEE_TOKEN:-}" ]; then
+              echo "缺少环境变量 GITEE_TOKEN（请在 Gitee Go 流水线变量中配置具有 projects 权限的私人令牌）"
+              exit 1
+            fi
+            REPO="liyihan11/groove-gcode-gen"
+            API="https://gitee.com/api/v5/repos/${REPO}"
+
+            EXISTING_ID=$(curl -sfG "${API}/releases/tags/${RAW_TAG}" --data-urlencode "access_token=${GITEE_TOKEN}" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).id||'')}catch{}})" || true)
+            if [ -n "$EXISTING_ID" ]; then
+              RELEASE_ID="$EXISTING_ID"
+              echo "Found existing Gitee Release id=${RELEASE_ID} for ${RAW_TAG}"
+            else
+              BODY=$(node -e "console.log(JSON.stringify({access_token:process.env.GITEE_TOKEN,tag_name:process.argv[1],name:'GrooveCode '+process.argv[1],body:'自动构建发布 GrooveCode '+process.argv[1],prerelease:false,target_commitish:process.env.GITEE_COMMIT||'main'}))" "$RAW_TAG")
+              RESP=$(curl -sS -X POST "${API}/releases" -H "Content-Type: application/json" -d "$BODY")
+              RELEASE_ID=$(printf '%s' "$RESP" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).id||'')}catch{}})")
+              if [ -z "$RELEASE_ID" ]; then
+                echo "创建 Gitee Release 失败: $RESP"
+                exit 1
+              fi
+              echo "Created Gitee Release id=${RELEASE_ID} for ${RAW_TAG}"
+            fi
+
+            EXISTING_FILES=$(curl -sfG "${API}/releases/${RELEASE_ID}/attach_files" --data-urlencode "access_token=${GITEE_TOKEN}" || echo "[]")
+            for FILE_PATH in "$TARGET" "dist/SHA256SUMS.txt"; do
+              FILE_NAME=$(basename "$FILE_PATH")
+              OLD_ID=$(printf '%s' "$EXISTING_FILES" | node -e "let s='';const n=process.argv[1];process.stdin.on('data',d=>s+=d).on('end',()=>{try{const a=JSON.parse(s);const f=a.find(x=>x.name===n);console.log(f&&f.id||'')}catch{}})" "$FILE_NAME")
+              if [ -n "$OLD_ID" ]; then
+                curl -sf -X DELETE "${API}/releases/${RELEASE_ID}/attach_files/${OLD_ID}?access_token=${GITEE_TOKEN}" >/dev/null
+              fi
+              echo "Uploading ${FILE_NAME}..."
+              curl -sfS -X POST "${API}/releases/${RELEASE_ID}/attach_files" \
+                -F "access_token=${GITEE_TOKEN}" \
+                -F "file=@${FILE_PATH}" >/dev/null
+            done
+            echo "Gitee Release ${RAW_TAG} published successfully."
         artifacts:
           - name: BUILD_ARTIFACT
             path:
@@ -97,7 +134,7 @@ stages:
         strategy: {}
 
   - name: stage-publish
-    displayName: Publish Artifacts
+    displayName: Archive Artifacts
     strategy: naturally
     trigger: auto
     steps:
@@ -107,12 +144,4 @@ stages:
         dependArtifact: BUILD_ARTIFACT
         artifactRepository: default
         artifactName: GrooveCode-windows-amd64
-        strategy: {}
-      - step: publish@release_artifacts
-        name: publish_release_artifacts
-        displayName: Publish Release Artifact
-        dependArtifact: GrooveCode-windows-amd64
-        artifactRepository: release
-        version: '0.0.1.0'
-        autoIncrement: true
         strategy: {}
