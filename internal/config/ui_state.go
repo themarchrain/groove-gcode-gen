@@ -11,7 +11,8 @@ import (
 const uiStateFileName = "ui_state.json"
 
 type UIState struct {
-	WelcomeDismissed bool `json:"welcomeDismissed"`
+	WelcomeDismissed bool   `json:"welcomeDismissed"`
+	SkippedVersion   string `json:"skippedVersion,omitempty"`
 }
 
 func LoadUIState() (UIState, error) {

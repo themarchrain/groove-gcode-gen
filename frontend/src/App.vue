@@ -10,6 +10,7 @@ import PlaybackControls from './components/PlaybackControls.vue'
 import GCodeViewer from './components/GCodeViewer.vue'
 import SafetyBanner from './components/SafetyBanner.vue'
 import WelcomeDialog from './components/WelcomeDialog.vue'
+import UpdateDialog from './components/UpdateDialog.vue'
 import { usePlayback } from './composables/usePlayback'
 import { camThemeOverrides } from './theme/naiveTheme'
 import {
@@ -28,6 +29,7 @@ const calculating = ref(false)
 const activeField = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const canvasRef = ref<InstanceType<typeof ToolpathCanvas> | null>(null)
+const welcomeResolved = ref(false)
 
 const {
   isPlaying,
@@ -230,7 +232,8 @@ onMounted(async () => {
 
         <SafetyBanner />
       </div>
-      <WelcomeDialog />
+      <WelcomeDialog @resolved="welcomeResolved = true" />
+      <UpdateDialog :enabled="welcomeResolved" />
     </NMessageProvider>
   </NConfigProvider>
 </template>

@@ -13,6 +13,8 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
+var appVersion = "0.0.1"
+
 func main() {
 	app := NewApp()
 

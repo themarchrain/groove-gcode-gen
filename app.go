@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"groove-gcode-gen/internal/cam"
 	"groove-gcode-gen/internal/config"
 	"groove-gcode-gen/internal/model"
+	"groove-gcode-gen/internal/update"
 )
 
 type App struct {
@@ -79,7 +81,39 @@ func (a *App) ShouldShowWelcome() (bool, error) {
 }
 
 func (a *App) DismissWelcome() error {
-	return config.SaveUIState(config.UIState{WelcomeDismissed: true})
+	state, err := config.LoadUIState()
+	if err != nil {
+		return err
+	}
+	state.WelcomeDismissed = true
+	return config.SaveUIState(state)
+}
+
+func (a *App) GetAppVersion() string {
+	return appVersion
+}
+
+func (a *App) CheckForUpdates() (update.Info, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	return update.Check(ctx, update.NewGitHubSource(update.DefaultGitHubRepository), appVersion)
+}
+
+func (a *App) GetSkippedUpdateVersion() (string, error) {
+	state, err := config.LoadUIState()
+	if err != nil {
+		return "", err
+	}
+	return state.SkippedVersion, nil
+}
+
+func (a *App) SkipUpdateVersion(version string) error {
+	state, err := config.LoadUIState()
+	if err != nil {
+		return err
+	}
+	state.SkippedVersion = version
+	return config.SaveUIState(state)
 }
 
 func exportFileFilters() []wailsruntime.FileFilter {

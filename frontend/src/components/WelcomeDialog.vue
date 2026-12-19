@@ -7,12 +7,21 @@ import {
   PlayOutline,
   ShieldCheckmarkOutline,
 } from '@vicons/ionicons5'
-import { DismissWelcome, ShouldShowWelcome } from '../../wailsjs/go/main/App'
+import {
+  DismissWelcome,
+  GetAppVersion,
+  ShouldShowWelcome,
+} from '../../wailsjs/go/main/App'
 import appIcon from '../assets/app-icon.png'
+
+const emit = defineEmits<{
+  (e: 'resolved'): void
+}>()
 
 const message = useMessage()
 const show = ref(false)
 const dontShowAgain = ref(false)
+const version = ref('')
 
 function hasWailsBridge(): boolean {
   return Boolean((window as unknown as { go?: unknown }).go)
@@ -27,17 +36,26 @@ async function handleStart() {
     }
   }
   show.value = false
+  emit('resolved')
 }
 
 onMounted(async () => {
   if (!hasWailsBridge()) {
-    show.value = true
+    emit('resolved')
     return
   }
+  GetAppVersion()
+    .then((value) => {
+      version.value = value
+    })
+    .catch(() => {})
   try {
     show.value = await ShouldShowWelcome()
   } catch {
     show.value = true
+  }
+  if (!show.value) {
+    emit('resolved')
   }
 })
 </script>
@@ -57,7 +75,7 @@ onMounted(async () => {
         <div class="hero-copy">
           <div class="hero-eyebrow">欢迎使用</div>
           <h2 id="welcome-title" class="hero-title">外圆倒梯形细腰槽粗加工 G 代码生成工具</h2>
-          <p class="hero-subtitle">GrooveCode · v0.0.1</p>
+          <p class="hero-subtitle">{{ version ? `GrooveCode · v${version}` : 'GrooveCode' }}</p>
         </div>
       </div>
 

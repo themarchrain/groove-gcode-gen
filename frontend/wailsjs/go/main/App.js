@@ -6,12 +6,24 @@ export function Calculate(arg1) {
   return window['go']['main']['App']['Calculate'](arg1);
 }
 
+export function CheckForUpdates() {
+  return window['go']['main']['App']['CheckForUpdates']();
+}
+
 export function DismissWelcome() {
   return window['go']['main']['App']['DismissWelcome']();
 }
 
 export function ExportGCode(arg1, arg2) {
   return window['go']['main']['App']['ExportGCode'](arg1, arg2);
+}
+
+export function GetAppVersion() {
+  return window['go']['main']['App']['GetAppVersion']();
+}
+
+export function GetSkippedUpdateVersion() {
+  return window['go']['main']['App']['GetSkippedUpdateVersion']();
 }
 
 export function LoadPreset() {
@@ -24,4 +36,8 @@ export function SavePreset(arg1) {
 
 export function ShouldShowWelcome() {
   return window['go']['main']['App']['ShouldShowWelcome']();
+}
+
+export function SkipUpdateVersion(arg1) {
+  return window['go']['main']['App']['SkipUpdateVersion'](arg1);
 }
