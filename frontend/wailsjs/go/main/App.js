@@ -14,6 +14,10 @@ export function DismissWelcome() {
   return window['go']['main']['App']['DismissWelcome']();
 }
 
+export function DownloadAndInstallUpdate() {
+  return window['go']['main']['App']['DownloadAndInstallUpdate']();
+}
+
 export function ExportGCode(arg1, arg2) {
   return window['go']['main']['App']['ExportGCode'](arg1, arg2);
 }

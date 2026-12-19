@@ -9,6 +9,8 @@ export function CheckForUpdates():Promise<update.Info>;
 
 export function DismissWelcome():Promise<void>;
 
+export function DownloadAndInstallUpdate():Promise<void>;
+
 export function ExportGCode(arg1:string,arg2:string):Promise<string>;
 
 export function GetAppVersion():Promise<string>;

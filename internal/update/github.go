@@ -63,3 +63,23 @@ func (s *GitHubSource) Latest(ctx context.Context) (Release, error) {
 	}
 	return release, nil
 }
+
+func (s *GitHubSource) OpenAsset(ctx context.Context, url string) (io.ReadCloser, int64, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, 0, fmt.Errorf("创建下载请求失败：%w", err)
+	}
+	request.Header.Set("User-Agent", "GrooveCode-UpdateChecker")
+	request.Header.Set("Accept", "application/octet-stream")
+
+	client := &http.Client{Timeout: 15 * time.Minute}
+	response, err := client.Do(request)
+	if err != nil {
+		return nil, 0, fmt.Errorf("下载更新文件失败：%w", err)
+	}
+	if response.StatusCode != http.StatusOK {
+		response.Body.Close()
+		return nil, 0, fmt.Errorf("下载更新文件失败，状态码 %d", response.StatusCode)
+	}
+	return response.Body, response.ContentLength, nil
+}

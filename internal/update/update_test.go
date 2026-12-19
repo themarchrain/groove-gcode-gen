@@ -1,7 +1,10 @@
 package update
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,10 +14,19 @@ import (
 type stubSource struct {
 	release Release
 	err     error
+	assets  map[string][]byte
 }
 
 func (s stubSource) Latest(context.Context) (Release, error) {
 	return s.release, s.err
+}
+
+func (s stubSource) OpenAsset(_ context.Context, url string) (io.ReadCloser, int64, error) {
+	data, ok := s.assets[url]
+	if !ok {
+		return nil, 0, errors.New("asset not found")
+	}
+	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
 }
 
 func TestCheckReportsNewerReleaseAndInstallerAsset(t *testing.T) {

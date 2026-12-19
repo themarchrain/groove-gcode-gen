@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NButton, NCheckbox, NModal, useMessage } from 'naive-ui'
-import { BrowserOpenURL } from '../../wailsjs/runtime/runtime'
+import { EventsOn, Quit } from '../../wailsjs/runtime/runtime'
 import {
   CheckForUpdates,
+  DownloadAndInstallUpdate,
   GetSkippedUpdateVersion,
   SkipUpdateVersion,
 } from '../../wailsjs/go/main/App'
 import type { update } from '../../wailsjs/go/models'
+
+type Phase = 'prompt' | 'downloading' | 'ready'
+
+type DownloadProgressEvent = {
+  downloaded?: number
+  total?: number
+  percent?: number
+}
 
 const props = defineProps<{
   enabled: boolean
@@ -17,10 +26,63 @@ const message = useMessage()
 const show = ref(false)
 const info = ref<update.Info | null>(null)
 const skipVersion = ref(false)
+const phase = ref<Phase>('prompt')
+const errorMessage = ref('')
+const progress = ref({ downloaded: 0, total: 0, percent: -1 })
 let checked = false
+let offProgress: (() => void) | null = null
+
+const progressLabel = computed(() => {
+  if (progress.value.percent < 0) {
+    return ''
+  }
+  return `${Math.max(0, Math.min(100, progress.value.percent))}%`
+})
+
+const progressStyle = computed(() => {
+  if (progress.value.percent < 0) {
+    return undefined
+  }
+  return { width: `${Math.max(0, Math.min(100, progress.value.percent))}%` }
+})
+
+const progressDetail = computed(() => {
+  if (progress.value.total <= 0) {
+    return ''
+  }
+  return `${formatSize(progress.value.downloaded)} / ${formatSize(progress.value.total)}`
+})
+
+function formatSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) {
+    return '0 MB'
+  }
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+function describeError(error: unknown): string {
+  if (typeof error === 'string' && error.trim()) {
+    return error
+  }
+  if (error instanceof Error && error.message.trim()) {
+    return error.message
+  }
+  return '请稍后重试。'
+}
 
 function hasWailsBridge(): boolean {
   return Boolean((window as unknown as { go?: unknown }).go)
+}
+
+function handleDownloadProgress(payload: DownloadProgressEvent) {
+  if (phase.value !== 'downloading') {
+    return
+  }
+  progress.value = {
+    downloaded: Number(payload?.downloaded) || 0,
+    total: Number(payload?.total) || 0,
+    percent: typeof payload?.percent === 'number' ? payload.percent : -1,
+  }
 }
 
 async function runCheck() {
@@ -43,6 +105,8 @@ async function runCheck() {
       return
     }
     info.value = result
+    phase.value = 'prompt'
+    errorMessage.value = ''
     show.value = true
   } catch {
     // 检查失败不打断正常使用
@@ -61,27 +125,34 @@ async function persistSkipIfNeeded() {
 }
 
 async function handleLater() {
+  if (phase.value !== 'prompt') {
+    return
+  }
   await persistSkipIfNeeded()
   show.value = false
 }
 
-async function handleDownload() {
-  const target = info.value
-  if (!target) {
+async function handleUpdate() {
+  if (!info.value || phase.value !== 'prompt' || !hasWailsBridge()) {
     return
   }
-  const url = target.downloadUrl || target.releaseUrl
-  if (!url) {
-    message.error('未找到可用的下载地址，请前往发布页面查看。')
-    return
-  }
-  await persistSkipIfNeeded()
+  phase.value = 'downloading'
+  errorMessage.value = ''
+  progress.value = { downloaded: 0, total: 0, percent: -1 }
   try {
-    BrowserOpenURL(url)
-  } catch {
-    window.open(url, '_blank', 'noopener')
+    await DownloadAndInstallUpdate()
+    phase.value = 'ready'
+    window.setTimeout(() => {
+      try {
+        Quit()
+      } catch {
+        // 由后端退出流程接管
+      }
+    }, 700)
+  } catch (error) {
+    phase.value = 'prompt'
+    errorMessage.value = `更新失败：${describeError(error)}`
   }
-  show.value = false
 }
 
 watch(
@@ -93,6 +164,21 @@ watch(
   },
   { immediate: true },
 )
+
+onMounted(() => {
+  if (!hasWailsBridge()) {
+    return
+  }
+  try {
+    offProgress = EventsOn('update:download', handleDownloadProgress)
+  } catch {
+    offProgress = null
+  }
+})
+
+onBeforeUnmount(() => {
+  offProgress?.()
+})
 </script>
 
 <template>
@@ -111,18 +197,45 @@ watch(
       </div>
 
       <div class="update-body">
-        <div v-if="info.releaseName" class="release-name">{{ info.releaseName }}</div>
-        <div class="release-notes">
-          <template v-if="info.releaseNotes">{{ info.releaseNotes }}</template>
-          <span v-else class="release-notes-empty">该版本未提供更新说明。</span>
-        </div>
+        <template v-if="phase === 'prompt'">
+          <div v-if="info.releaseName" class="release-name">{{ info.releaseName }}</div>
+          <div class="release-notes">
+            <template v-if="info.releaseNotes">{{ info.releaseNotes }}</template>
+            <span v-else class="release-notes-empty">该版本未提供更新说明。</span>
+          </div>
+          <div v-if="errorMessage" class="update-error">{{ errorMessage }}</div>
+          <div class="update-hint">更新将自动下载并安装，完成后应用会自动重启。</div>
+        </template>
+
+        <template v-else-if="phase === 'downloading'">
+          <div class="progress-head">
+            <span class="progress-title">正在下载更新</span>
+            <span class="progress-percent">{{ progressLabel }}</span>
+          </div>
+          <div class="progress-track">
+            <div
+              class="progress-bar"
+              :class="{ indeterminate: progress.percent < 0 }"
+              :style="progressStyle"
+            />
+          </div>
+          <div class="progress-detail">{{ progressDetail || '请稍候…' }}</div>
+          <div class="update-hint">下载完成后将自动校验、安装并重启应用，请勿关闭窗口。</div>
+        </template>
+
+        <template v-else>
+          <div class="ready-block">
+            <div class="ready-title">更新已下载</div>
+            <div class="ready-desc">应用即将关闭并自动完成安装，随后重新启动。</div>
+          </div>
+        </template>
       </div>
 
-      <div class="update-footer">
+      <div v-if="phase === 'prompt'" class="update-footer">
         <NCheckbox v-model:checked="skipVersion">跳过此版本</NCheckbox>
         <div class="update-actions">
           <NButton @click="handleLater">稍后再说</NButton>
-          <NButton type="primary" @click="handleDownload">下载安装包</NButton>
+          <NButton type="primary" @click="handleUpdate">{{ errorMessage ? '重试更新' : '立即更新' }}</NButton>
         </div>
       </div>
     </div>
@@ -191,6 +304,100 @@ watch(
 
 .release-notes-empty {
   color: #94a3b8;
+}
+
+.update-hint {
+  margin-top: 14px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.update-error {
+  margin-top: 14px;
+  padding: 9px 11px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.progress-title {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.progress-percent {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  position: relative;
+  height: 8px;
+  margin-top: 14px;
+  overflow: hidden;
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.progress-bar {
+  height: 100%;
+  background: #2563eb;
+  border-radius: 999px;
+  transition: width 0.15s ease-out;
+}
+
+.progress-bar.indeterminate {
+  width: 35%;
+  animation: update-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes update-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.progress-detail {
+  min-height: 18px;
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ready-block {
+  padding: 6px 0 2px;
+}
+
+.ready-title {
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ready-desc {
+  margin-top: 6px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .update-footer {

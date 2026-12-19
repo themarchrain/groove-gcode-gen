@@ -22,9 +22,18 @@ const message = useMessage()
 const show = ref(false)
 const dontShowAgain = ref(false)
 const version = ref('')
+let resolved = false
 
 function hasWailsBridge(): boolean {
   return Boolean((window as unknown as { go?: unknown }).go)
+}
+
+function emitResolved() {
+  if (resolved) {
+    return
+  }
+  resolved = true
+  emit('resolved')
 }
 
 async function handleStart() {
@@ -36,12 +45,11 @@ async function handleStart() {
     }
   }
   show.value = false
-  emit('resolved')
 }
 
 onMounted(async () => {
   if (!hasWailsBridge()) {
-    emit('resolved')
+    show.value = true
     return
   }
   GetAppVersion()
@@ -55,7 +63,7 @@ onMounted(async () => {
     show.value = true
   }
   if (!show.value) {
-    emit('resolved')
+    emitResolved()
   }
 })
 </script>
@@ -67,6 +75,7 @@ onMounted(async () => {
     :close-on-esc="false"
     :closable="false"
     transform-origin="center"
+    @after-leave="emitResolved"
   >
     <div class="welcome-dialog" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
       <div class="welcome-hero">

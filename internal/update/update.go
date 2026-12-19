@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"io"
 	"strconv"
 	"strings"
 )
@@ -31,6 +32,7 @@ type Info struct {
 
 type Source interface {
 	Latest(ctx context.Context) (Release, error)
+	OpenAsset(ctx context.Context, url string) (io.ReadCloser, int64, error)
 }
 
 func Check(ctx context.Context, source Source, currentVersion string) (Info, error) {
@@ -102,18 +104,26 @@ func isNewer(currentVersion, latestVersion string) (bool, bool) {
 	return false, true
 }
 
-func installerAssetURL(assets []Asset) string {
+func selectInstallerAsset(assets []Asset) (Asset, bool) {
 	for _, asset := range assets {
 		lowerName := strings.ToLower(asset.Name)
 		if strings.HasSuffix(lowerName, ".exe") && strings.Contains(lowerName, "installer") && strings.Contains(lowerName, "amd64") {
-			return asset.BrowserDownloadURL
+			return asset, true
 		}
 	}
 	for _, asset := range assets {
 		lowerName := strings.ToLower(asset.Name)
 		if strings.HasSuffix(lowerName, ".exe") && strings.Contains(lowerName, "installer") {
-			return asset.BrowserDownloadURL
+			return asset, true
 		}
 	}
-	return ""
+	return Asset{}, false
+}
+
+func installerAssetURL(assets []Asset) string {
+	asset, ok := selectInstallerAsset(assets)
+	if !ok {
+		return ""
+	}
+	return asset.BrowserDownloadURL
 }

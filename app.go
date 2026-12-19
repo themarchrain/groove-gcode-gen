@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -114,6 +115,42 @@ func (a *App) SkipUpdateVersion(version string) error {
 	}
 	state.SkippedVersion = version
 	return config.SaveUIState(state)
+}
+
+func (a *App) DownloadAndInstallUpdate() error {
+	if a.ctx == nil {
+		return fmt.Errorf("应用上下文尚未初始化，无法执行更新")
+	}
+	executable, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("获取应用路径失败：%w", err)
+	}
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		return fmt.Errorf("获取更新缓存目录失败：%w", err)
+	}
+	updatesDir := filepath.Join(cacheDir, "GrooveCode", "updates")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+	prepared, err := update.Prepare(
+		ctx,
+		update.NewGitHubSource(update.DefaultGitHubRepository),
+		appVersion,
+		updatesDir,
+		func(progress update.Progress) {
+			wailsruntime.EventsEmit(a.ctx, "update:download", progress)
+		},
+	)
+	if err != nil {
+		return err
+	}
+	return update.LaunchInstaller(update.InstallOptions{
+		InstallerPath:     prepared.InstallerPath,
+		CurrentExecutable: executable,
+		CurrentPID:        os.Getpid(),
+		LogPath:           filepath.Join(updatesDir, "update.log"),
+	})
 }
 
 func exportFileFilters() []wailsruntime.FileFilter {
