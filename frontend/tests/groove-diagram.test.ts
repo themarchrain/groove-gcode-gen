@@ -206,6 +206,27 @@ test('buildGrooveDiagram keeps labels readable across a parameter sweep', () => 
   assert.equal(checked, 432)
 })
 
+test('buildGrooveDiagram keeps large three-decimal D and W labels inside the viewBox', () => {
+  const cases: Record<string, Partial<GrooveParams>> = {
+    'D 120.255': { dMajor: '120.255' },
+    'D 250.125': { dMajor: '250.125' },
+    'D 1000.125': { dMajor: '1000.125' },
+    'W 12.255': { w: '12.255' },
+    'W 100.125': { w: '100.125' },
+    'W 1000.125': { w: '1000.125' },
+    'D 250.125 with W 100.125': { dMajor: '250.125', w: '100.125' },
+  }
+  for (const [name, overrides] of Object.entries(cases)) {
+    const layout = buildGrooveDiagram({ ...createTestCaseParams(), ...overrides })
+    for (const field of ['dMajor', 'w'] as const) {
+      if (overrides[field] !== undefined) {
+        assert.equal(textOf(layout, field), `${FIELD_SYMBOLS[field]} ${overrides[field]}`, `${name}: label text`)
+      }
+    }
+    assertLabelsAreReadable(layout, name)
+  }
+})
+
 test('buildGrooveDiagram gives every label a box that can back an active pill', () => {
   const layout = buildGrooveDiagram(createTestCaseParams())
 

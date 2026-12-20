@@ -39,6 +39,14 @@ function positiveDifference(minuend: number | null, subtrahend: number | null): 
   return difference > 0 ? difference : null
 }
 
+function positive(value: number | null): number | null {
+  return value !== null && value > 0 ? value : null
+}
+
+function nonNegative(value: number | null): number | null {
+  return value !== null && value >= 0 ? value : null
+}
+
 function targetDiameterValue(params: GrooveParams): number | null {
   const dMinor = parse(params.dMinor)
   const allowance = parse(params.allowance)
@@ -75,7 +83,7 @@ export function buildDerivedSummary(params: GrooveParams): DerivedSummaryItem[] 
   const dMajor = parse(params.dMajor)
   const dMinor = parse(params.dMinor)
   const allowance = parse(params.allowance)
-  const sideDepth = positiveDifference(dMajor, dMinor)
+  const sideDepth = positiveDifference(dMajor, positive(dMinor))
   const sideAllowance = allowance !== null && allowance >= 0 ? allowance / 2 : null
   const targetDiameter = targetDiameterValue(params)
 
@@ -84,14 +92,14 @@ export function buildDerivedSummary(params: GrooveParams): DerivedSummaryItem[] 
       key: 'mouthWidth',
       label: '槽口宽',
       formula: 'L2-L1',
-      value: millimetres(positiveDifference(parse(params.l2), parse(params.l1))),
+      value: millimetres(positiveDifference(parse(params.l2), nonNegative(parse(params.l1)))),
       unit: 'mm',
     },
     {
       key: 'bottomWidth',
       label: '槽底宽',
       formula: 'N2-N1',
-      value: millimetres(positiveDifference(parse(params.n2), parse(params.n1))),
+      value: millimetres(positiveDifference(parse(params.n2), nonNegative(parse(params.n1)))),
       unit: 'mm',
     },
     {

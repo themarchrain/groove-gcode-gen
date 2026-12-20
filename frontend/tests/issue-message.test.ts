@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import type { ValidationIssue } from '../src/types/cam.ts'
+import { formatIssueMessage } from '../src/utils/issueMessage.ts'
+
+const LABELS = new Map<string, string>([
+  ['dMajor', '大径 D'],
+  ['dMinor', '槽底小径 d'],
+  ['l1', '右槽口 L1'],
+  ['stepOver', '横向步距 S'],
+  ['feed', '进给速度 F'],
+  ['zStart', '初始安全 Z_start'],
+])
+
+function message(field: string, code: string, text: string): string {
+  const issue: ValidationIssue = { level: 'error', field, code, message: text }
+  return formatIssueMessage(issue, LABELS)
+}
+
+test('formatIssueMessage prefixes the parameter name when the message omits the field', () => {
+  assert.equal(message('l1', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '右槽口 L1：请输入有效的数值')
+  assert.equal(message('stepOver', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '横向步距 S：请输入有效的数值')
+  assert.equal(message('zStart', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '初始安全 Z_start：请输入有效的数值')
+})
+
+test('formatIssueMessage keeps messages that already name their field', () => {
+  const resolution = '横向步距 S 不能小于最小分辨率 0.001 mm'
+  assert.equal(message('stepOver', 'ERR_STEP_MIN_RESOLUTION', resolution), resolution)
+
+  const order = '轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工'
+  assert.equal(message('l1', 'ERR_GEOMETRY_ORDER', order), order)
+})
+
+test('formatIssueMessage matches the field symbol as a case-sensitive whole token', () => {
+  const diameters = '零件大径 D 必须严格大于槽底小径 d'
+  assert.equal(message('dMinor', 'ERR_D_MINOR_POSITIVE', diameters), diameters)
+  assert.equal(message('dMinor', 'ERR_PARSE_DECIMAL', '大径 D 取值异常'), '槽底小径 d：大径 D 取值异常')
+  assert.equal(message('feed', 'ERR_PARSE_DECIMAL', 'FANUC 格式输出已启用'), '进给速度 F：FANUC 格式输出已启用')
+})
+
+test('formatIssueMessage leaves issues without a known field unchanged', () => {
+  const limit = '刀路总步数超过 100,000 步安全上限，请增大每层切深 n 或横向步距 S 后重试'
+  assert.equal(message('', 'ERR_STEP_LIMIT_EXCEEDED', limit), limit)
+  assert.equal(message('unknown', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '请输入有效的数值')
+})

@@ -53,22 +53,23 @@ interface LabelCandidate {
 
 const FALLBACK = { dMajor: 50.5, dMinor: 27, l1: 3.2, n1: 6, n2: 68, l2: 70.8, w: 4 }
 
-const VIEWBOX_WIDTH = 442
+// 左右留白需容纳四位整数加三位小数的 D / W 标注盒：左侧看 D_DIM_X，右侧看 FACE_X 到 VIEWBOX_WIDTH
+const VIEWBOX_WIDTH = 474
 const VIEWBOX_HEIGHT = 228
 const FONT = { dim: 12, small: 11, corner: 13, ref: 12 }
-const OUTER_LEFT_X = 98
+const OUTER_LEFT_X = 114
 const OUTER_TOP = 64
 const OUTER_BOTTOM = 176
 const OUTER_R = (OUTER_BOTTOM - OUTER_TOP) / 2
 const CENTER_Y = (OUTER_TOP + OUTER_BOTTOM) / 2
-const FACE_X = 378
+const FACE_X = 394
 const FACE_EXT_TOP = 8
 const FACE_EXT_BOTTOM = 226
 const GROOVE_SPAN_MAX = FACE_X - OUTER_LEFT_X - 44
 const SCALE_MIN = 0.35
 const SCALE_MAX = 4
 const AXIAL_ROW = { n1: 22, l1: 42, n2: 198, l2: 218 }
-const D_DIM_X = 64
+const D_DIM_X = 80
 const TICK_HALF = 6
 const TOOL_OFFSET_X = 16
 const TOOL_TOP = 22

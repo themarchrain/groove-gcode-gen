@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { NIcon } from 'naive-ui'
 import { CubeOutline } from '@vicons/ionicons5'
 import type { GrooveParams } from '../types/cam'
-import { buildGrooveDiagram } from '../utils/grooveDiagram.ts'
+import { buildGrooveDiagram } from '../utils/grooveDiagram'
 
 const props = defineProps<{
   params: GrooveParams

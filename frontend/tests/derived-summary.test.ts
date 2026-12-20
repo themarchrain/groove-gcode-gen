@@ -81,3 +81,16 @@ test('buildDerivedSummary falls back to a dash for invalid depth inputs', () => 
   assert.equal(summaryValues({ layerDepth: '-1' })[5], '—')
   assert.equal(summaryValues({ dMinor: '0' })[5], '—')
 })
+
+test('buildDerivedSummary falls back to a dash when a subtrahend is zero or negative', () => {
+  assert.equal(summaryValues({ dMinor: '0' })[2], '—')
+  assert.equal(summaryValues({ dMinor: '-10' })[2], '—')
+  assert.equal(summaryValues({ l1: '-5' })[0], '—')
+  assert.equal(summaryValues({ n1: '-2' })[1], '—')
+})
+
+test('buildDerivedSummary still derives values from zero axial offsets and a positive minor diameter', () => {
+  assert.equal(summaryValues({ l1: '0' })[0], '70.8 mm')
+  assert.equal(summaryValues({ n1: '0' })[1], '68 mm')
+  assert.equal(summaryValues({ dMinor: '0.001' })[2], '25.2495 mm')
+})

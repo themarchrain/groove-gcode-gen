@@ -13,7 +13,8 @@ import {
 } from 'naive-ui'
 import { ConstructOutline } from '@vicons/ionicons5'
 import type { GrooveParams, NumericField, ParamField, ValidationIssue } from '../types/cam'
-import { buildDerivedSummary } from '../utils/derivedSummary.ts'
+import { buildDerivedSummary } from '../utils/derivedSummary'
+import { formatIssueMessage } from '../utils/issueMessage'
 import {
   formatNumberDisplay,
   normalizeNumberValue,
@@ -62,6 +63,10 @@ const cuttingFields: NumberFieldDef[] = [
 const zStartField: NumberFieldDef[] = [
   { field: 'zStart', label: '初始安全 Z_start', unit: 'mm', step: 0.5 },
 ]
+
+const fieldLabels = new Map<string, string>(
+  [...geometryFields, ...cuttingFields, ...zStartField].map((field) => [field.field, field.label] as const),
+)
 
 const numericInputProps = {
   class: 'tabular-nums',
@@ -205,6 +210,7 @@ const safeRetractFeedback = computed(() =>
             >
               <div
                 class="field-control"
+                :title="fieldError(field.field) || undefined"
                 @mouseenter="hoveredField = field.field"
                 @mouseleave="clearHover(field.field)"
                 @wheel="handleFieldWheel"
@@ -249,6 +255,7 @@ const safeRetractFeedback = computed(() =>
             >
               <div
                 class="field-control"
+                :title="fieldError(field.field) || undefined"
                 @mouseenter="hoveredField = field.field"
                 @mouseleave="clearHover(field.field)"
                 @wheel="handleFieldWheel"
@@ -289,6 +296,7 @@ const safeRetractFeedback = computed(() =>
             >
               <div
                 class="field-control"
+                :title="fieldError(field.field) || undefined"
                 @mouseenter="hoveredField = field.field"
                 @mouseleave="clearHover(field.field)"
                 @wheel="handleFieldWheel"
@@ -344,7 +352,7 @@ const safeRetractFeedback = computed(() =>
           >
             <ul class="alert-list">
               <li v-for="(issue, index) in errorIssues" :key="`${issue.code}-${index}`">
-                {{ issue.message }}
+                {{ formatIssueMessage(issue, fieldLabels) }}
               </li>
             </ul>
           </NAlert>
