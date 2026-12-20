@@ -26,6 +26,7 @@ node_modules/
 coverage.*
 
 # Local environment and editor files
+/.local/
 .DS_Store
 Thumbs.db
 Desktop.ini
