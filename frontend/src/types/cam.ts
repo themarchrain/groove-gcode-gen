@@ -18,7 +18,10 @@ export const NUMERIC_FIELD_KEYS = [
 ] as const
 
 export type NumericField = (typeof NUMERIC_FIELD_KEYS)[number]
-export type ParamField = NumericField | 'allowanceMode' | 'safeRetract'
+export type ParamField = NumericField | 'allowanceMode' | 'safeRetract' | 'programHeader' | 'programFooter'
+
+export const DEFAULT_PROGRAM_HEADER = 'T0101\nG99\nG00 Y0.25\nM03 S180\nM08'
+export const DEFAULT_PROGRAM_FOOTER = 'M05\nM09\nM30'
 
 export interface GrooveParams {
   d1: string
@@ -35,6 +38,8 @@ export interface GrooveParams {
   zStart: string
   allowanceMode: AllowanceMode
   safeRetract: boolean
+  programHeader: string
+  programFooter: string
 }
 
 export type ValidationIssue = model.ValidationIssue
@@ -58,6 +63,8 @@ const DEFAULT_PARAMS: Readonly<GrooveParams> = Object.freeze({
   zStart: '3.0',
   allowanceMode: 'horizontal',
   safeRetract: true,
+  programHeader: DEFAULT_PROGRAM_HEADER,
+  programFooter: DEFAULT_PROGRAM_FOOTER,
 })
 
 const TEST_CASE_PARAMS: Readonly<GrooveParams> = Object.freeze({
@@ -75,6 +82,8 @@ const TEST_CASE_PARAMS: Readonly<GrooveParams> = Object.freeze({
   zStart: '3.0',
   allowanceMode: 'horizontal',
   safeRetract: true,
+  programHeader: DEFAULT_PROGRAM_HEADER,
+  programFooter: DEFAULT_PROGRAM_FOOTER,
 })
 
 export function createDefaultParams(): GrooveParams {
@@ -104,6 +113,12 @@ export function normalizeLoadedParams(
   }
   if (typeof raw.safeRetract === 'boolean') {
     result.safeRetract = raw.safeRetract
+  }
+  for (const key of ['programHeader', 'programFooter'] as const) {
+    const value = raw[key]
+    if (typeof value === 'string') {
+      result[key] = value
+    }
   }
   return result
 }

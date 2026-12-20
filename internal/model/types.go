@@ -42,6 +42,8 @@ type GrooveParams struct {
 	ZStart        string        `json:"zStart"`
 	AllowanceMode AllowanceMode `json:"allowanceMode"`
 	SafeRetract   bool          `json:"safeRetract"`
+	ProgramHeader string        `json:"programHeader"`
+	ProgramFooter string        `json:"programFooter"`
 }
 
 // ValidationIssue 参数校验错误或警示

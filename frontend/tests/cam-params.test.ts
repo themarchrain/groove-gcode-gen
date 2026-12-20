@@ -1,11 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  DEFAULT_PROGRAM_FOOTER,
+  DEFAULT_PROGRAM_HEADER,
   NUMERIC_FIELD_KEYS,
   createDefaultParams,
   createTestCaseParams,
   normalizeLoadedParams,
 } from '../src/types/cam.ts'
+
+const DEFAULT_HEADER = 'T0101\nG99\nG00 Y0.25\nM03 S180\nM08'
+const DEFAULT_FOOTER = 'M05\nM09\nM30'
+
+test('default header and footer match the documented lines', () => {
+  assert.equal(DEFAULT_PROGRAM_HEADER, DEFAULT_HEADER)
+  assert.equal(DEFAULT_PROGRAM_FOOTER, DEFAULT_FOOTER)
+  assert.equal(DEFAULT_PROGRAM_HEADER.split('\n').length, 5)
+  assert.equal(DEFAULT_PROGRAM_FOOTER.split('\n').length, 3)
+})
 
 test('default params use the D1/D2/L1~L4 keys with the documented values', () => {
   assert.deepEqual(createDefaultParams(), {
@@ -23,6 +35,8 @@ test('default params use the D1/D2/L1~L4 keys with the documented values', () =>
     zStart: '3.0',
     allowanceMode: 'horizontal',
     safeRetract: true,
+    programHeader: DEFAULT_HEADER,
+    programFooter: DEFAULT_FOOTER,
   })
 })
 
@@ -37,6 +51,8 @@ test('TC-01 params carry the standard example values', () => {
   assert.equal(params.l4, '68')
   assert.equal(params.w, '4')
   assert.equal(params.allowance, '0.4')
+  assert.equal(params.programHeader, DEFAULT_HEADER)
+  assert.equal(params.programFooter, DEFAULT_FOOTER)
 })
 
 test('NUMERIC_FIELD_KEYS lists the twelve numeric keys in form order', () => {
@@ -77,4 +93,20 @@ test('normalizeLoadedParams falls back to defaults for missing input', () => {
   assert.deepEqual(normalizeLoadedParams(null), createDefaultParams())
   assert.deepEqual(normalizeLoadedParams(undefined), createDefaultParams())
   assert.deepEqual(normalizeLoadedParams({}), createDefaultParams())
+})
+
+test('normalizeLoadedParams reads edited program blocks and keeps defaults for missing ones', () => {
+  const edited = normalizeLoadedParams({
+    programHeader: 'T0101\nG99',
+    programFooter: '',
+  } as unknown as Record<string, unknown>)
+  assert.equal(edited.programHeader, 'T0101\nG99')
+  assert.equal(edited.programFooter, '')
+
+  const partial = normalizeLoadedParams({
+    programHeader: '(ROUGH)',
+    programFooter: 7,
+  } as unknown as Record<string, unknown>)
+  assert.equal(partial.programHeader, '(ROUGH)')
+  assert.equal(partial.programFooter, DEFAULT_FOOTER)
 })

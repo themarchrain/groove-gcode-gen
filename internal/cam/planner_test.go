@@ -2,6 +2,7 @@ package cam
 
 import (
 	"math"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -56,10 +57,11 @@ func approx(a, b, tol float64) bool {
 	return math.Abs(a-b) <= tol
 }
 
-func assertStepsConsistent(t *testing.T, res model.CalculateResult) {
+// assertProgramConsistent 校验刀步与 G 代码行的对应关系，headerLines 为程序头行数，刀步之后的行一律视为程序尾。
+func assertProgramConsistent(t *testing.T, res model.CalculateResult, headerLines int) {
 	t.Helper()
-	if len(res.Steps) != len(res.GCodeLines) {
-		t.Fatalf("steps length %d != gcode lines length %d", len(res.Steps), len(res.GCodeLines))
+	if len(res.GCodeLines) < headerLines+len(res.Steps) {
+		t.Fatalf("gcode lines %d cannot hold %d header lines and %d steps", len(res.GCodeLines), headerLines, len(res.Steps))
 	}
 	if res.GCodeText != strings.Join(res.GCodeLines, "\n") {
 		t.Fatal("gcode text is not newline-joined gcode lines")
@@ -68,11 +70,11 @@ func assertStepsConsistent(t *testing.T, res model.CalculateResult) {
 		if st.Index != i {
 			t.Fatalf("step %d has index %d", i, st.Index)
 		}
-		if st.LineNumber != i+1 {
-			t.Fatalf("step %d has line number %d", i, st.LineNumber)
+		if st.LineNumber != headerLines+i+1 {
+			t.Fatalf("step %d has line number %d, want %d", i, st.LineNumber, headerLines+i+1)
 		}
-		if st.GCodeLine != res.GCodeLines[i] {
-			t.Fatalf("step %d gcode %q != line %q", i, st.GCodeLine, res.GCodeLines[i])
+		if st.GCodeLine != res.GCodeLines[headerLines+i] {
+			t.Fatalf("step %d gcode %q != line %d %q", i, st.GCodeLine, headerLines+i+1, res.GCodeLines[headerLines+i])
 		}
 		if st.FromX == st.ToX && st.FromZ == st.ToZ {
 			t.Fatalf("step %d is zero-length: %+v", i, st)
@@ -84,6 +86,14 @@ func assertStepsConsistent(t *testing.T, res model.CalculateResult) {
 			}
 		}
 	}
+}
+
+func assertStepsConsistent(t *testing.T, res model.CalculateResult) {
+	t.Helper()
+	if len(res.Steps) != len(res.GCodeLines) {
+		t.Fatalf("steps length %d != gcode lines length %d", len(res.Steps), len(res.GCodeLines))
+	}
+	assertProgramConsistent(t, res, 0)
 }
 
 func layerSteps(res model.CalculateResult, layerIndex int) []model.ToolStep {
@@ -1115,12 +1125,21 @@ func TestTC10_FanucFormatCompliance(t *testing.T) {
 	asym.L2 = "55"
 	norm := standardParams()
 	norm.AllowanceMode = model.AllowanceNormal
-	cases := []model.GrooveParams{standardParams(), asym, norm}
+	cases := []model.GrooveParams{standardParams(), asym, norm, standardParamsWithProgram()}
 	for ci, p := range cases {
 		res := Calculate(p)
 		assertValid(t, res)
-		assertStepsConsistent(t, res)
+		assertProgramConsistent(t, res, len(programLines(p.ProgramHeader)))
+		motionStart := len(programLines(p.ProgramHeader))
+		motionEnd := motionStart + len(res.Steps)
 		for i, line := range res.GCodeLines {
+			if strings.IndexFunc(line, func(r rune) bool { return r < 0x20 || r > 0x7E }) >= 0 {
+				t.Fatalf("case %d line %d %q contains a character outside visible ASCII", ci, i+1, line)
+			}
+			isMotion := i >= motionStart && i < motionEnd
+			if !isMotion {
+				continue
+			}
 			if !re.MatchString(line) {
 				t.Fatalf("case %d line %d %q does not match FANUC format regex", ci, i+1, line)
 			}
@@ -1137,6 +1156,293 @@ func TestTC10_FanucFormatCompliance(t *testing.T) {
 			}
 		}
 	}
+}
+
+const (
+	testProgramHeader = "T0101\nG99\nG00 Y0.25\nM03 S180\nM08"
+	testProgramFooter = "M05\nM09\nM30"
+)
+
+func standardParamsWithProgram() model.GrooveParams {
+	p := standardParams()
+	p.ProgramHeader = testProgramHeader
+	p.ProgramFooter = testProgramFooter
+	return p
+}
+
+func TestProgramLinesSplitsTrimsAndDropsBlankLines(t *testing.T) {
+	cases := []struct {
+		in   string
+		want []string
+	}{
+		{in: "", want: nil},
+		{in: "   ", want: nil},
+		{in: "\r\n\n \t\n", want: nil},
+		{in: "T0101\nG99", want: []string{"T0101", "G99"}},
+		{in: "T0101\r\nG99", want: []string{"T0101", "G99"}},
+		{in: "  T0101 \r\n\r\n\tG99\t\n\n", want: []string{"T0101", "G99"}},
+		{in: "M05\r\nM09\nM30", want: []string{"M05", "M09", "M30"}},
+	}
+	for _, tc := range cases {
+		if got := programLines(tc.in); !reflect.DeepEqual(got, tc.want) {
+			t.Fatalf("programLines(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestProgramBlocksWrapMotionLines(t *testing.T) {
+	withBlocks := Calculate(standardParamsWithProgram())
+	bare := Calculate(standardParams())
+	assertValid(t, withBlocks)
+	assertValid(t, bare)
+	assertProgramConsistent(t, withBlocks, 5)
+
+	wantHeader := []string{"T0101", "G99", "G00 Y0.25", "M03 S180", "M08"}
+	wantFooter := []string{"M05", "M09", "M30"}
+	got := withBlocks.GCodeLines
+	if len(got) != len(wantHeader)+len(bare.GCodeLines)+len(wantFooter) {
+		t.Fatalf("total lines = %d, want %d", len(got), len(wantHeader)+len(bare.GCodeLines)+len(wantFooter))
+	}
+	for i, want := range wantHeader {
+		if got[i] != want {
+			t.Fatalf("header line %d = %q, want %q", i+1, got[i], want)
+		}
+	}
+	motionEnd := len(wantHeader) + len(bare.GCodeLines)
+	if !reflect.DeepEqual(got[len(wantHeader):motionEnd], bare.GCodeLines) {
+		t.Fatal("motion lines changed after wrapping with program blocks")
+	}
+	if !reflect.DeepEqual(got[motionEnd:], wantFooter) {
+		t.Fatalf("footer lines = %q, want %q", got[motionEnd:], wantFooter)
+	}
+	if withBlocks.Steps[0].LineNumber != 6 {
+		t.Fatalf("first step line number = %d, want 6", withBlocks.Steps[0].LineNumber)
+	}
+	last := len(withBlocks.Steps) - 1
+	if withBlocks.Steps[last].LineNumber != motionEnd {
+		t.Fatalf("last step line number = %d, want %d", withBlocks.Steps[last].LineNumber, motionEnd)
+	}
+	if len(withBlocks.Steps) != len(bare.Steps) {
+		t.Fatalf("steps = %d, want %d", len(withBlocks.Steps), len(bare.Steps))
+	}
+	for i := range withBlocks.Steps {
+		a, b := withBlocks.Steps[i], bare.Steps[i]
+		a.LineNumber, b.LineNumber = 0, 0
+		if a != b {
+			t.Fatalf("step %d differs beyond its line number: %+v vs %+v", i, a, b)
+		}
+	}
+}
+
+func TestProgramBlocksAreSplitTrimmedAndBlankLinesDropped(t *testing.T) {
+	p := standardParams()
+	p.ProgramHeader = "  T0101 \r\n\r\nG99\n\n"
+	p.ProgramFooter = "\r\n M05 \n\nM30  "
+	res := Calculate(p)
+	assertValid(t, res)
+	assertProgramConsistent(t, res, 2)
+	if res.GCodeLines[0] != "T0101" || res.GCodeLines[1] != "G99" {
+		t.Fatalf("header lines = %q", res.GCodeLines[:2])
+	}
+	n := len(res.GCodeLines)
+	if res.GCodeLines[n-2] != "M05" || res.GCodeLines[n-1] != "M30" {
+		t.Fatalf("footer lines = %q", res.GCodeLines[n-2:])
+	}
+	if res.Steps[0].LineNumber != 3 {
+		t.Fatalf("first step line number = %d, want 3", res.Steps[0].LineNumber)
+	}
+}
+
+func TestEmptyProgramBlocksOutputMotionLinesOnly(t *testing.T) {
+	for _, blank := range []string{"", "   ", "\n", " \r\n\t\n"} {
+		p := standardParams()
+		p.ProgramHeader = blank
+		p.ProgramFooter = blank
+		res := Calculate(p)
+		assertValid(t, res)
+		assertStepsConsistent(t, res)
+		if len(res.GCodeLines) != 1593 {
+			t.Fatalf("program blocks %q: lines = %d, want 1593", blank, len(res.GCodeLines))
+		}
+	}
+}
+
+func fiftyOneLines() string {
+	return strings.Repeat("M00\n", 50) + "M01"
+}
+
+func TestProgramBlockValidationErrors(t *testing.T) {
+	const (
+		headerASCII = "程序头仅支持英文、数字及 ASCII 符号，请勿包含中文注释"
+		footerASCII = "程序尾仅支持英文、数字及 ASCII 符号，请勿包含中文注释"
+	)
+	cases := []struct {
+		name    string
+		header  string
+		footer  string
+		code    string
+		field   string
+		message string
+	}{
+		{
+			name:    "chinese comment in header",
+			header:  "T0101\n（粗加工）",
+			code:    "ERR_HEADER_NON_ASCII",
+			field:   "programHeader",
+			message: headerASCII,
+		},
+		{
+			name:    "chinese comment in footer",
+			footer:  "M30 结束",
+			code:    "ERR_FOOTER_NON_ASCII",
+			field:   "programFooter",
+			message: footerASCII,
+		},
+		{
+			name:    "fullwidth semicolon",
+			header:  "G01 X1.0；",
+			code:    "ERR_HEADER_NON_ASCII",
+			field:   "programHeader",
+			message: headerASCII,
+		},
+		{
+			name:    "no-break space",
+			header:  "G00 X1.0\u00a0Z2.0",
+			code:    "ERR_HEADER_NON_ASCII",
+			field:   "programHeader",
+			message: headerASCII,
+		},
+		{
+			name:    "tab inside a line",
+			header:  "G00\tX1.0",
+			code:    "ERR_HEADER_NON_ASCII",
+			field:   "programHeader",
+			message: headerASCII,
+		},
+		{
+			name:    "delete control character",
+			header:  "M08\u007f",
+			code:    "ERR_HEADER_NON_ASCII",
+			field:   "programHeader",
+			message: headerASCII,
+		},
+		{
+			name:    "header over fifty lines",
+			header:  fiftyOneLines(),
+			code:    "ERR_HEADER_TOO_MANY_LINES",
+			field:   "programHeader",
+			message: "程序头超过 50 行上限（当前 51 行），请删减后再计算",
+		},
+		{
+			name:    "footer over fifty lines",
+			footer:  fiftyOneLines(),
+			code:    "ERR_FOOTER_TOO_MANY_LINES",
+			field:   "programFooter",
+			message: "程序尾超过 50 行上限（当前 51 行），请删减后再计算",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := standardParamsWithProgram()
+			if tc.header != "" {
+				p.ProgramHeader = tc.header
+			}
+			if tc.footer != "" {
+				p.ProgramFooter = tc.footer
+			}
+			res := Calculate(p)
+			if res.Valid {
+				t.Fatal("expected invalid result")
+			}
+			is, ok := issueByCode(res.Issues, tc.code)
+			if !ok {
+				t.Fatalf("missing issue code %s: %+v", tc.code, res.Issues)
+			}
+			if is.Level != model.LevelError || is.Field != tc.field {
+				t.Fatalf("issue %s = %+v, want error on %q", tc.code, is, tc.field)
+			}
+			if is.Message != tc.message {
+				t.Fatalf("issue %s message = %q, want %q", tc.code, is.Message, tc.message)
+			}
+			if res.Geometry != nil || len(res.Layers) != 0 || len(res.Steps) != 0 ||
+				len(res.GCodeLines) != 0 || res.GCodeText != "" || res.LayerCount != 0 || res.TotalCuts != 0 {
+				t.Fatalf("invalid result must not carry stale output: %+v", res)
+			}
+		})
+	}
+}
+
+func TestProgramBlockValidationBoundaries(t *testing.T) {
+	t.Run("fifty non-empty lines with blank lines interleaved are accepted", func(t *testing.T) {
+		p := standardParams()
+		p.ProgramHeader = "\n" + strings.Repeat("M00\n\n", 49) + "M01\n\n"
+		p.ProgramFooter = strings.Repeat("M00\r\n", 49) + "M01"
+		_, issues, hasError := validate(p)
+		if hasError {
+			t.Fatalf("expected validate() to accept fifty lines, issues=%+v", issues)
+		}
+	})
+
+	t.Run("every visible ASCII character is accepted", func(t *testing.T) {
+		var builder strings.Builder
+		for ch := 0x21; ch <= 0x7E; ch++ {
+			builder.WriteRune(rune(ch))
+		}
+		p := standardParams()
+		p.ProgramHeader = builder.String()
+		p.ProgramFooter = builder.String()
+		res := Calculate(p)
+		assertValid(t, res)
+		if res.GCodeLines[0] != builder.String() {
+			t.Fatalf("first line = %q", res.GCodeLines[0])
+		}
+	})
+
+	t.Run("non-ascii and too many lines are both reported", func(t *testing.T) {
+		p := standardParams()
+		p.ProgramHeader = "（注释）\n" + fiftyOneLines()
+		_, issues, hasError := validate(p)
+		if !hasError {
+			t.Fatal("expected validate() to report errors")
+		}
+		if _, ok := issueByCode(issues, "ERR_HEADER_NON_ASCII"); !ok {
+			t.Fatalf("missing ERR_HEADER_NON_ASCII: %+v", issues)
+		}
+		if _, ok := issueByCode(issues, "ERR_HEADER_TOO_MANY_LINES"); !ok {
+			t.Fatalf("missing ERR_HEADER_TOO_MANY_LINES: %+v", issues)
+		}
+	})
+
+	t.Run("program block error is reported together with numeric parse errors", func(t *testing.T) {
+		p := standardParamsWithProgram()
+		p.W = "oops"
+		p.ProgramFooter = "M30 注释"
+		res := Calculate(p)
+		if res.Valid {
+			t.Fatal("expected invalid result")
+		}
+		if _, ok := issueByCode(res.Issues, "ERR_PARSE_DECIMAL"); !ok {
+			t.Fatalf("missing ERR_PARSE_DECIMAL: %+v", res.Issues)
+		}
+		if _, ok := issueByCode(res.Issues, "ERR_FOOTER_NON_ASCII"); !ok {
+			t.Fatalf("missing ERR_FOOTER_NON_ASCII: %+v", res.Issues)
+		}
+	})
+
+	t.Run("one non-ascii issue per program block", func(t *testing.T) {
+		p := standardParams()
+		p.ProgramHeader = "（一）\n（二）\n（三）"
+		_, issues, _ := validate(p)
+		count := 0
+		for _, is := range issues {
+			if is.Code == "ERR_HEADER_NON_ASCII" {
+				count++
+			}
+		}
+		if count != 1 {
+			t.Fatalf("ERR_HEADER_NON_ASCII count = %d, want 1: %+v", count, issues)
+		}
+	})
 }
 
 func TestFeedFormatting(t *testing.T) {

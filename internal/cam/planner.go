@@ -11,17 +11,30 @@ import (
 
 const maxTotalSteps = 100000
 
-type stepEmitter struct {
-	steps   []model.ToolStep
-	lines   []string
-	curZ    decimal.Decimal
-	curX    decimal.Decimal
-	hasPos  bool
-	feedTxt string
+// programLines 按 CRLF / LF 拆分程序头或程序尾，逐行去掉首尾空白并忽略空行。
+func programLines(text string) []string {
+	var lines []string
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
+	return lines
 }
 
-func newStepEmitter(feedTxt string) *stepEmitter {
-	return &stepEmitter{feedTxt: feedTxt}
+type stepEmitter struct {
+	steps      []model.ToolStep
+	lines      []string
+	curZ       decimal.Decimal
+	curX       decimal.Decimal
+	hasPos     bool
+	feedTxt    string
+	lineOffset int
+}
+
+// lineOffset 为程序头行数，刀步行号从 lineOffset + 1 起，与最终 G 代码的 1-based 行号保持一致。
+func newStepEmitter(feedTxt string, lineOffset int) *stepEmitter {
+	return &stepEmitter{feedTxt: feedTxt, lineOffset: lineOffset}
 }
 
 func (e *stepEmitter) emit(moveType model.MoveType, phase string, layerIndex int, toZ, toX decimal.Decimal) bool {
@@ -63,7 +76,7 @@ func (e *stepEmitter) emit(moveType model.MoveType, phase string, layerIndex int
 	idx := len(e.steps)
 	e.steps = append(e.steps, model.ToolStep{
 		Index:      idx,
-		LineNumber: idx + 1,
+		LineNumber: e.lineOffset + idx + 1,
 		LayerIndex: layerIndex,
 		MoveType:   moveType,
 		Phase:      phase,
@@ -172,7 +185,9 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 	xTarget := p.d2.Add(p.allowance)
 	res.Geometry = buildGeometryPreview(p, xTarget, offsetRight, offsetLeft)
 
-	emitter := newStepEmitter(formatFeed(p.feed))
+	headerLines := programLines(params.ProgramHeader)
+	footerLines := programLines(params.ProgramFooter)
+	emitter := newStepEmitter(formatFeed(p.feed), len(headerLines))
 	if !emitter.emit(model.MoveG00, "approach", 0, p.zStart, p.d1.Add(two)) {
 		return stepLimitExceededResult()
 	}
@@ -295,9 +310,13 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 		return stepLimitExceededResult()
 	}
 
+	lines := make([]string, 0, len(headerLines)+len(emitter.lines)+len(footerLines))
+	lines = append(lines, headerLines...)
+	lines = append(lines, emitter.lines...)
+	lines = append(lines, footerLines...)
 	res.Steps = emitter.steps
-	res.GCodeLines = emitter.lines
-	res.GCodeText = strings.Join(emitter.lines, "\n")
+	res.GCodeLines = lines
+	res.GCodeText = strings.Join(lines, "\n")
 	res.LayerCount = len(res.Layers)
 	return res
 }

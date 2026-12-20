@@ -32,6 +32,8 @@ func DefaultParams() model.GrooveParams {
 		ZStart:        "3.0",
 		AllowanceMode: model.AllowanceHorizontal,
 		SafeRetract:   true,
+		ProgramHeader: "T0101\nG99\nG00 Y0.25\nM03 S180\nM08",
+		ProgramFooter: "M05\nM09\nM30",
 	}
 }
 

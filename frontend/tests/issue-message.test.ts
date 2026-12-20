@@ -8,6 +8,8 @@ const LABELS = new Map<string, string>([
   ['d2', '槽底小径 D2'],
   ['l1', '右槽口 L1'],
   ['l3', '右槽底 L3'],
+  ['programHeader', '程序头'],
+  ['programFooter', '程序尾'],
   ['stepOver', '横向步距 S'],
   ['feed', '进给速度 F'],
   ['zStart', '初始安全 Z_start'],
@@ -45,4 +47,15 @@ test('formatIssueMessage leaves issues without a known field unchanged', () => {
   const limit = '刀路总步数超过 100,000 步安全上限，请增大每层切深 n 或横向步距 S 后重试'
   assert.equal(message('', 'ERR_STEP_LIMIT_EXCEEDED', limit), limit)
   assert.equal(message('unknown', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '请输入有效的数值')
+})
+
+test('formatIssueMessage treats a parameter name written in Chinese as naming its field', () => {
+  const headerASCII = '程序头仅支持英文、数字及 ASCII 符号，请勿包含中文注释'
+  assert.equal(message('programHeader', 'ERR_HEADER_NON_ASCII', headerASCII), headerASCII)
+  const footerASCII = '程序尾仅支持英文、数字及 ASCII 符号，请勿包含中文注释'
+  assert.equal(message('programFooter', 'ERR_FOOTER_NON_ASCII', footerASCII), footerASCII)
+
+  assert.equal(message('programHeader', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '程序头：请输入有效的数值')
+  assert.equal(message('programFooter', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '程序尾：请输入有效的数值')
+  assert.equal(message('programFooter', 'ERR_PARSE_DECIMAL', '程序头有误'), '程序尾：程序头有误')
 })

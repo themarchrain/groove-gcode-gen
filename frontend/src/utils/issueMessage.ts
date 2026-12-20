@@ -7,6 +7,9 @@ export function formatIssueMessage(issue: ValidationIssue, labels: ReadonlyMap<s
     return issue.message
   }
   const symbol = label.trim().split(/\s+/).pop() ?? label
-  const tokens = issue.message.split(/[^A-Za-z0-9_]+/)
-  return tokens.includes(symbol) ? issue.message : `${label}：${issue.message}`
+  // 中文参数名成不了 ASCII 分词的 token，改按子串判断文案是否已提到
+  const named = /^[A-Za-z0-9_]+$/.test(symbol)
+    ? issue.message.split(/[^A-Za-z0-9_]+/).includes(symbol)
+    : issue.message.includes(symbol)
+  return named ? issue.message : `${label}：${issue.message}`
 }

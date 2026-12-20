@@ -51,6 +51,29 @@ function setup(): {
   return { playback: usePlayback(result), result }
 }
 
+const HEADER_LINES = ['T0101', 'G99', 'G00 Y0.25', 'M03 S180', 'M08']
+const FOOTER_LINES = ['M05', 'M09', 'M30']
+
+function setupWithProgramBlocks(): {
+  playback: ReturnType<typeof usePlayback>
+  gcodeLines: string[]
+} {
+  const steps = makeSteps().map((step, index) => ({ ...step, lineNumber: HEADER_LINES.length + index + 1 }))
+  const gcodeLines = [...HEADER_LINES, ...steps.map((step) => step.gcodeLine), ...FOOTER_LINES]
+  const result = ref<CalculateResult | null>({
+    valid: true,
+    issues: [],
+    layers: [],
+    steps,
+    gcodeLines,
+    gcodeText: gcodeLines.join('\n'),
+    totalCuts: 1,
+    layerCount: 1,
+    truncated: false,
+  } as unknown as CalculateResult)
+  return { playback: usePlayback(result), gcodeLines }
+}
+
 test('advance progresses within a step and across steps while playing', () => {
   const { playback } = setup()
   playback.togglePlay()
@@ -144,4 +167,51 @@ test('jumpToLine finds exact and nearest preceding lines and halts playback', ()
   assert.equal(playback.activeStepIndex.value, 3)
   playback.jumpToLine(0)
   assert.equal(playback.activeStepIndex.value, 0)
+})
+
+test('jumpToLine maps a motion line to its own step through the header offset', () => {
+  const { playback } = setupWithProgramBlocks()
+
+  playback.jumpToLine(6)
+  assert.equal(playback.activeStepIndex.value, 0)
+  assert.equal(playback.currentLineNumber.value, 6)
+
+  playback.jumpToLine(8)
+  assert.equal(playback.activeStepIndex.value, 2)
+  assert.equal(playback.currentLineNumber.value, 8)
+
+  playback.jumpToLine(9)
+  assert.equal(playback.activeStepIndex.value, 3)
+  assert.equal(playback.currentLineNumber.value, 9)
+})
+
+test('jumpToLine sends header lines to the first step and footer lines to the last step', () => {
+  const { playback, gcodeLines } = setupWithProgramBlocks()
+  assert.equal(gcodeLines.length, 12)
+
+  playback.jumpToLine(9)
+  playback.jumpToLine(1)
+  assert.equal(playback.activeStepIndex.value, 0)
+  assert.equal(playback.segmentProgress.value, 1)
+  playback.jumpToLine(5)
+  assert.equal(playback.activeStepIndex.value, 0)
+  playback.jumpToLine(0)
+  assert.equal(playback.activeStepIndex.value, 0)
+
+  playback.jumpToLine(10)
+  assert.equal(playback.activeStepIndex.value, 3)
+  playback.jumpToLine(12)
+  assert.equal(playback.activeStepIndex.value, 3)
+})
+
+test('the highlighted line always points at a motion line, never at a header or footer line', () => {
+  const { playback, gcodeLines } = setupWithProgramBlocks()
+
+  for (const clicked of [1, 5, 6, 7, 8, 9, 10, 12]) {
+    playback.jumpToLine(clicked)
+    const current = playback.currentLineNumber.value
+    assert.ok(current !== null, `line ${clicked} left no highlighted line`)
+    assert.ok(current >= 6 && current <= 9, `line ${clicked} highlighted ${current}`)
+    assert.match(gcodeLines[current - 1] ?? '', /^G0[01]/)
+  }
 })

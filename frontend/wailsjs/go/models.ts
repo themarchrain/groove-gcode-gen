@@ -178,6 +178,8 @@ export namespace model {
 	    zStart: string;
 	    allowanceMode: string;
 	    safeRetract: boolean;
+	    programHeader: string;
+	    programFooter: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new GrooveParams(source);
@@ -199,6 +201,8 @@ export namespace model {
 	        this.zStart = source["zStart"];
 	        this.allowanceMode = source["allowanceMode"];
 	        this.safeRetract = source["safeRetract"];
+	        this.programHeader = source["programHeader"];
+	        this.programFooter = source["programFooter"];
 	    }
 	}
 	

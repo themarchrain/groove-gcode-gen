@@ -4,12 +4,8 @@ import { NButton, NIcon, NTag, useMessage } from 'naive-ui'
 import { CopyOutline, DocumentTextOutline, DownloadOutline } from '@vicons/ionicons5'
 import { ExportGCode } from '../../wailsjs/go/main/App'
 import type { CalculateResult } from '../types/cam'
+import { tokenizeGCode, type CodeToken } from '../utils/gcodeTokens'
 import { normalizeGCodeForClipboard } from '../utils/gcodeText'
-
-interface CodeToken {
-  text: string
-  className: string
-}
 
 const props = withDefaults(
   defineProps<{
@@ -59,30 +55,7 @@ const truncatedLayer = computed<number | null>(() => {
   return (props.result.layerCount ?? 0) + 1
 })
 
-const tokenPattern = /(G0[01])|(F-?\d+(?:\.\d+)?)|([XYZ]-?\d+(?:\.\d+)?)|(\s+)|(.)/g
-
-function tokenize(line: string): CodeToken[] {
-  const tokens: CodeToken[] = []
-  tokenPattern.lastIndex = 0
-  let match: RegExpExecArray | null
-  while ((match = tokenPattern.exec(line)) !== null) {
-    if (match[1]) {
-      tokens.push({
-        text: match[1],
-        className: match[1] === 'G01' ? 'tok-g01' : 'tok-g00',
-      })
-    } else if (match[2]) {
-      tokens.push({ text: match[2], className: 'tok-feed' })
-    } else if (match[3]) {
-      tokens.push({ text: match[3], className: 'tok-coord' })
-    } else {
-      tokens.push({ text: match[0], className: '' })
-    }
-  }
-  return tokens
-}
-
-const tokenizedLines = computed<CodeToken[][]>(() => lines.value.map((line) => tokenize(line)))
+const tokenizedLines = computed<CodeToken[][]>(() => lines.value.map((line) => tokenizeGCode(line)))
 
 function handleLineClick(event: MouseEvent) {
   const target = event.target as HTMLElement | null
@@ -282,7 +255,7 @@ async function handleExport() {
           当前参数存在错误，旧 G 代码与统计数据已清空，请修正后重新计算。
         </p>
         <p v-else>
-          填写参数并点击「计算并生成 G 代码」后，这里将显示纯 G00 / G01 指令。
+          填写参数并点击「计算并生成 G 代码」后，这里将显示程序头尾与 G00 / G01 走刀指令。
         </p>
       </div>
     </div>
@@ -440,6 +413,26 @@ async function handleExport() {
 
 .tok-coord {
   color: #334155;
+}
+
+.tok-g {
+  color: #7c3aed;
+  font-weight: 600;
+}
+
+.tok-m {
+  color: #be185d;
+  font-weight: 600;
+}
+
+.tok-tool {
+  color: #15803d;
+  font-weight: 600;
+}
+
+.tok-speed {
+  color: #b45309;
+  font-weight: 600;
 }
 
 .gcode-empty {

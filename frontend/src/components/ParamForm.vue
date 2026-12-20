@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   NAlert,
   NButton,
@@ -8,13 +8,22 @@ import {
   NGrid,
   NGridItem,
   NIcon,
+  NInput,
   NInputNumber,
   NSwitch,
 } from 'naive-ui'
-import { ConstructOutline } from '@vicons/ionicons5'
-import type { GrooveParams, NumericField, ParamField, ValidationIssue } from '../types/cam'
+import { ChevronDownOutline, ConstructOutline } from '@vicons/ionicons5'
+import {
+  DEFAULT_PROGRAM_FOOTER,
+  DEFAULT_PROGRAM_HEADER,
+  type GrooveParams,
+  type NumericField,
+  type ParamField,
+  type ValidationIssue,
+} from '../types/cam'
 import { buildDerivedSummary } from '../utils/derivedSummary'
 import { formatIssueMessage } from '../utils/issueMessage'
+import { countProgramLines } from '../utils/programBlock'
 import {
   formatNumberDisplay,
   normalizeNumberValue,
@@ -28,6 +37,8 @@ interface NumberFieldDef {
   step: number
   span?: 1 | 2
 }
+
+type ProgramField = 'programHeader' | 'programFooter'
 
 const props = defineProps<{
   params: GrooveParams
@@ -64,9 +75,11 @@ const zStartField: NumberFieldDef[] = [
   { field: 'zStart', label: '初始安全 Z_start', unit: 'mm', step: 0.5 },
 ]
 
-const fieldLabels = new Map<string, string>(
-  [...geometryFields, ...cuttingFields, ...zStartField].map((field) => [field.field, field.label] as const),
-)
+const fieldLabels = new Map<string, string>([
+  ...[...geometryFields, ...cuttingFields, ...zStartField].map((field) => [field.field, field.label] as const),
+  ['programHeader', '程序头'],
+  ['programFooter', '程序尾'],
+])
 
 const numericInputProps = {
   class: 'tabular-nums',
@@ -114,10 +127,29 @@ const errorsByField = computed(() => {
 })
 
 // 字段下只保留红框：错误文案统一显示在底部槽位，避免提示文字改变表单高度
-function fieldError(field: NumericField): string {
+function fieldError(field: string): string {
   const messages = errorsByField.value.get(field)
   return messages?.length ? messages.join('；') : ''
 }
+
+const programSectionRef = ref<HTMLElement | null>(null)
+const programExpanded = ref(false)
+
+const programLineSummary = computed(
+  () => `${countProgramLines(props.params.programHeader)} 行 / ${countProgramLines(props.params.programFooter)} 行`,
+)
+
+const programErrorCount = computed(
+  () => errorIssues.value.filter((issue) => issue.field === 'programHeader' || issue.field === 'programFooter').length,
+)
+
+// 折叠状态下头尾报错时自动展开并滚动到该区块，保证错误位置可见
+watch(programErrorCount, (count) => {
+  if (count > 0) {
+    programExpanded.value = true
+    void nextTick(() => programSectionRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+  }
+})
 
 function numberValue(field: NumericField): number | null {
   const raw = props.params[field].trim()
@@ -138,6 +170,15 @@ function handleNumberUpdate(field: NumericField, value: number | null) {
 
 function handleSafeRetractUpdate(value: boolean) {
   emit('update-field', 'safeRetract', value)
+}
+
+function handleProgramUpdate(field: ProgramField, value: string) {
+  emit('update-field', field, value)
+}
+
+function restoreProgramDefaults() {
+  emit('update-field', 'programHeader', DEFAULT_PROGRAM_HEADER)
+  emit('update-field', 'programFooter', DEFAULT_PROGRAM_FOOTER)
 }
 
 function clearHover(field: NumericField) {
@@ -339,6 +380,47 @@ const safeRetractFeedback = computed(() =>
           </NGridItem>
         </NGrid>
       </section>
+
+      <section ref="programSectionRef" class="form-section">
+        <button
+          type="button"
+          class="section-heading program-toggle"
+          :class="{ 'has-error': programErrorCount > 0 }"
+          :aria-expanded="programExpanded"
+          @click="programExpanded = !programExpanded"
+        >
+          <span class="section-bar" />
+          <span>程序头 / 程序尾</span>
+          <span v-if="programErrorCount" class="program-error">{{ programErrorCount }} 项错误</span>
+          <span class="section-hint">{{ programLineSummary }}</span>
+          <NIcon class="program-chevron" :class="{ expanded: programExpanded }">
+            <ChevronDownOutline />
+          </NIcon>
+        </button>
+        <div v-if="programExpanded" class="program-body">
+          <NFormItem
+            v-for="field in (['programHeader', 'programFooter'] as ProgramField[])"
+            :key="field"
+            :label="fieldLabels.get(field)"
+            :validation-status="fieldError(field) ? 'error' : undefined"
+            :show-feedback="false"
+          >
+            <NInput
+              class="program-input"
+              type="textarea"
+              :value="params[field]"
+              :status="fieldError(field) ? 'error' : undefined"
+              :autosize="{ minRows: 3, maxRows: 8 }"
+              :input-props="{ autocomplete: 'off', spellcheck: false }"
+              placeholder="留空则不输出"
+              @update:value="handleProgramUpdate(field, $event)"
+            />
+          </NFormItem>
+          <NButton class="program-reset" size="tiny" quaternary @click="restoreProgramDefaults">
+            恢复默认头尾
+          </NButton>
+        </div>
+      </section>
     </NForm>
 
     <div class="form-footer">
@@ -460,6 +542,61 @@ const safeRetractFeedback = computed(() =>
   color: #94a3b8;
   font-size: 10px;
   font-weight: 400;
+}
+
+.program-toggle {
+  width: 100%;
+  padding: 3px 2px 3px 0;
+  font-family: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.program-toggle:hover {
+  color: var(--color-primary);
+}
+
+.program-toggle.has-error {
+  color: var(--color-error);
+}
+
+.program-error {
+  padding: 0 6px;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  background: var(--color-error);
+  border-radius: 999px;
+}
+
+.program-chevron {
+  color: #94a3b8;
+  transition: transform 0.15s ease;
+}
+
+.program-chevron.expanded {
+  transform: rotate(180deg);
+}
+
+.program-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.program-reset {
+  align-self: flex-end;
+}
+
+.program-input :deep(.n-input__textarea-el) {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
 }
 
 .field-control {

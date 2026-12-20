@@ -33,6 +33,12 @@ func TestLoadPresetMissingFileReturnsDefaultParams(t *testing.T) {
 	if !got.SafeRetract {
 		t.Fatal("SafeRetract = false, want true")
 	}
+	if got.ProgramHeader != "T0101\nG99\nG00 Y0.25\nM03 S180\nM08" {
+		t.Fatalf("ProgramHeader = %q, want the default five-line header", got.ProgramHeader)
+	}
+	if got.ProgramFooter != "M05\nM09\nM30" {
+		t.Fatalf("ProgramFooter = %q, want the default three-line footer", got.ProgramFooter)
+	}
 }
 
 func TestDefaultParamsAreCalculable(t *testing.T) {
@@ -47,6 +53,18 @@ func TestDefaultParamsAreCalculable(t *testing.T) {
 		if issue.Level == model.LevelError {
 			t.Fatalf("default params contain error issue: %#v", issue)
 		}
+	}
+	wantHead := []string{"T0101", "G99", "G00 Y0.25", "M03 S180", "M08"}
+	wantTail := []string{"M05", "M09", "M30"}
+	lines := result.GCodeLines
+	if len(lines) < len(wantHead)+len(wantTail) {
+		t.Fatalf("default output has only %d lines", len(lines))
+	}
+	if !reflect.DeepEqual(lines[:len(wantHead)], wantHead) {
+		t.Fatalf("default output head = %q, want %q", lines[:len(wantHead)], wantHead)
+	}
+	if !reflect.DeepEqual(lines[len(lines)-len(wantTail):], wantTail) {
+		t.Fatalf("default output tail = %q, want %q", lines[len(lines)-len(wantTail):], wantTail)
 	}
 }
 
@@ -67,6 +85,8 @@ func TestSaveAndLoadPresetRoundTrip(t *testing.T) {
 		ZStart:        "4.0",
 		AllowanceMode: model.AllowanceNormal,
 		SafeRetract:   false,
+		ProgramHeader: "T0101\nG99",
+		ProgramFooter: "M30",
 	}
 
 	if err := savePresetTo(path, want); err != nil {
@@ -83,7 +103,7 @@ func TestSaveAndLoadPresetRoundTrip(t *testing.T) {
 	if !strings.HasSuffix(string(data), "\n") {
 		t.Fatalf("saved preset should end with newline: %q", data)
 	}
-	for _, key := range []string{`"d1"`, `"d2"`, `"l1"`, `"l2"`, `"l3"`, `"l4"`} {
+	for _, key := range []string{`"d1"`, `"d2"`, `"l1"`, `"l2"`, `"l3"`, `"l4"`, `"programHeader"`, `"programFooter"`} {
 		if !strings.Contains(string(data), key) {
 			t.Fatalf("saved preset missing key %s: %s", key, data)
 		}
@@ -215,6 +235,23 @@ func TestLoadPresetIgnoresNullLegacyValues(t *testing.T) {
 	want := DefaultParams()
 	want.D2 = "28.1"
 	assertPresetLoad(t, `{"dMajor":null,"dMinor":"28.1"}`, want)
+}
+
+func TestLoadPresetKeepsDefaultProgramBlocksWhenMissing(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "52.3"
+	assertPresetLoad(t, `{"dMajor":"52.3"}`, want)
+
+	want.D1 = "51.2"
+	want.Feed = "0.2"
+	assertPresetLoad(t, `{"d1":"51.2","feed":"0.2"}`, want)
+}
+
+func TestLoadPresetKeepsClearedProgramBlocks(t *testing.T) {
+	want := DefaultParams()
+	want.ProgramHeader = ""
+	want.ProgramFooter = ""
+	assertPresetLoad(t, `{"programHeader":"","programFooter":""}`, want)
 }
 
 func TestPresetPathUsesUserConfigDir(t *testing.T) {

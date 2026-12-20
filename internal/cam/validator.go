@@ -62,8 +62,9 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 		}
 		*f.target = v
 	}
+	blocks := programBlockIssues(params)
 	if parseFailed {
-		return p, issues, true
+		return p, append(issues, blocks...), true
 	}
 
 	p.mode = params.AllowanceMode
@@ -159,5 +160,60 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 		addWarning("feed", "WARN_LARGE_FEED", fmt.Sprintf("每转进给 F = %s mm/r 偏大，请确认切槽刀片与机床刚性是否支持", formatFeed(p.feed)))
 	}
 
-	return p, issues, hasError
+	hasError = hasError || len(blocks) > 0
+	return p, append(issues, blocks...), hasError
+}
+
+const maxProgramLines = 50
+
+// programBlockIssues 校验程序头与程序尾：只允许可见 ASCII 字符，单侧非空行不超过 maxProgramLines 行。
+func programBlockIssues(params model.GrooveParams) []model.ValidationIssue {
+	blocks := []struct {
+		field     string
+		label     string
+		asciiCode string
+		lineCode  string
+		text      string
+	}{
+		{"programHeader", "程序头", "ERR_HEADER_NON_ASCII", "ERR_HEADER_TOO_MANY_LINES", params.ProgramHeader},
+		{"programFooter", "程序尾", "ERR_FOOTER_NON_ASCII", "ERR_FOOTER_TOO_MANY_LINES", params.ProgramFooter},
+	}
+
+	var issues []model.ValidationIssue
+	for _, block := range blocks {
+		lines := programLines(block.text)
+		visibleASCII := true
+		for _, line := range lines {
+			if !isVisibleASCII(line) {
+				visibleASCII = false
+				break
+			}
+		}
+		if !visibleASCII {
+			issues = append(issues, model.ValidationIssue{
+				Level:   model.LevelError,
+				Field:   block.field,
+				Code:    block.asciiCode,
+				Message: fmt.Sprintf("%s仅支持英文、数字及 ASCII 符号，请勿包含中文注释", block.label),
+			})
+		}
+		if len(lines) > maxProgramLines {
+			issues = append(issues, model.ValidationIssue{
+				Level:   model.LevelError,
+				Field:   block.field,
+				Code:    block.lineCode,
+				Message: fmt.Sprintf("%s超过 %d 行上限（当前 %d 行），请删减后再计算", block.label, maxProgramLines, len(lines)),
+			})
+		}
+	}
+	return issues
+}
+
+func isVisibleASCII(text string) bool {
+	for i := 0; i < len(text); i++ {
+		if text[i] < 0x20 || text[i] > 0x7E {
+			return false
+		}
+	}
+	return true
 }
