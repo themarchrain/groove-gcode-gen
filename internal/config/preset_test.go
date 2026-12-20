@@ -254,6 +254,19 @@ func TestLoadPresetKeepsClearedProgramBlocks(t *testing.T) {
 	assertPresetLoad(t, `{"programHeader":"","programFooter":""}`, want)
 }
 
+func TestLoadPresetFillsMissingFilletsWithZeroRadius(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "52.3"
+	assertPresetLoad(t, `{"dMajor":"52.3"}`, want)
+
+	want = DefaultParams()
+	want.R1 = "3.5"
+	assertPresetLoad(t, `{"r1":"3.5"}`, want)
+
+	want.R2 = "2"
+	assertPresetLoad(t, `{"r1":"3.5","r2":"2"}`, want)
+}
+
 func TestPresetPathUsesUserConfigDir(t *testing.T) {
 	path, err := presetPath()
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 
 var (
 	minStepEps = decimal.NewFromFloat(0.001)
+	one        = decimal.NewFromInt(1)
 	two        = decimal.NewFromInt(2)
 	hundred    = decimal.NewFromInt(100)
 )

@@ -114,7 +114,6 @@ func computeOffsets(p parsedParams) (offsetRight, offsetLeft decimal.Decimal) {
 	if !deltaR.GreaterThan(decimal.Zero) {
 		return aSide, aSide
 	}
-	one := decimal.NewFromInt(1)
 	cosFactor := func(deltaZ decimal.Decimal) decimal.Decimal {
 		if !deltaZ.GreaterThan(decimal.Zero) {
 			return one
@@ -138,7 +137,9 @@ func nominalWalls(x decimal.Decimal, p parsedParams) (zLeftNom, zRightNom decima
 
 func wallBounds(x decimal.Decimal, p parsedParams, offsetRight, offsetLeft decimal.Decimal) (zLeftBound, zRightBound decimal.Decimal) {
 	zLeftNom, zRightNom := nominalWalls(x, p)
-	return zLeftNom.Add(offsetLeft), zRightNom.Sub(offsetRight)
+	zRightBound = p.rightFillet.boundZ(x, zRightNom.Sub(offsetRight))
+	zLeftBound = p.leftFillet.boundZ(x, zLeftNom.Add(offsetLeft))
+	return zLeftBound, zRightBound
 }
 
 func retractDiameter(xTarget, xPrev decimal.Decimal, p parsedParams) decimal.Decimal {
@@ -170,6 +171,8 @@ func buildGeometryPreview(p parsedParams, xTarget, offsetRight, offsetLeft decim
 		ZLeftAllowanceBottom:  coordFloat(zLeftBottom),
 		ToolWidth:             coordFloat(p.w),
 		ZStart:                coordFloat(p.zStart),
+		RightFillet:           p.rightFillet.preview(),
+		LeftFillet:            p.leftFillet.preview(),
 	}
 }
 

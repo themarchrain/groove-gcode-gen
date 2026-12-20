@@ -34,6 +34,8 @@ type GrooveParams struct {
 	L2            string        `json:"l2"`
 	L3            string        `json:"l3"`
 	L4            string        `json:"l4"`
+	R1            string        `json:"r1"`
+	R2            string        `json:"r2"`
 	W             string        `json:"w"`
 	LayerDepth    string        `json:"layerDepth"`
 	StepOver      string        `json:"stepOver"`
@@ -82,21 +84,37 @@ type LayerSummary struct {
 	AvailableW  float64 `json:"availableW"`
 }
 
+// CornerFilletPreview 槽底单侧圆角的几何快照（Z 为轴向坐标，R 类字段为半径而非直径）
+type CornerFilletPreview struct {
+	Radius            float64 `json:"radius"`            // 理论圆角半径 Rk（0 表示无圆角）
+	CenterZ           float64 `json:"centerZ"`           // 圆心 Z
+	CenterR           float64 `json:"centerR"`           // 圆心半径 R（非直径）
+	WallTanZ          float64 `json:"wallTanZ"`          // 斜壁理论切点 Z
+	WallTanR          float64 `json:"wallTanR"`          // 斜壁理论切点半径
+	BottomTanZ        float64 `json:"bottomTanZ"`        // 槽底理论切点 Z
+	EffectiveRadius   float64 `json:"effectiveRadius"`   // 等距余量圆弧半径 max(Rk - a_side, 0)
+	AllowanceWallTanZ float64 `json:"allowanceWallTanZ"` // 等距圆弧上端切点 Z
+	AllowanceWallTanR float64 `json:"allowanceWallTanR"` // 等距圆弧上端切点半径
+	AllowanceBotTanZ  float64 `json:"allowanceBotTanZ"`  // 等距圆弧底端切点 Z（等于 CenterZ）
+}
+
 // GeometryPreview 供 Canvas 绘制静态轮廓与余量线的数值快照
 type GeometryPreview struct {
-	DMajor                float64 `json:"dMajor"`
-	DMinor                float64 `json:"dMinor"`
-	XTarget               float64 `json:"xTarget"`
-	ZPointA               float64 `json:"zPointA"`
-	ZPointB               float64 `json:"zPointB"`
-	ZPointC               float64 `json:"zPointC"`
-	ZPointD               float64 `json:"zPointD"`
-	ZRightAllowanceTop    float64 `json:"zRightAllowanceTop"`
-	ZLeftAllowanceTop     float64 `json:"zLeftAllowanceTop"`
-	ZRightAllowanceBottom float64 `json:"zRightAllowanceBottom"`
-	ZLeftAllowanceBottom  float64 `json:"zLeftAllowanceBottom"`
-	ToolWidth             float64 `json:"toolWidth"`
-	ZStart                float64 `json:"zStart"`
+	DMajor                float64             `json:"dMajor"`
+	DMinor                float64             `json:"dMinor"`
+	XTarget               float64             `json:"xTarget"`
+	ZPointA               float64             `json:"zPointA"`
+	ZPointB               float64             `json:"zPointB"`
+	ZPointC               float64             `json:"zPointC"`
+	ZPointD               float64             `json:"zPointD"`
+	ZRightAllowanceTop    float64             `json:"zRightAllowanceTop"`
+	ZLeftAllowanceTop     float64             `json:"zLeftAllowanceTop"`
+	ZRightAllowanceBottom float64             `json:"zRightAllowanceBottom"`
+	ZLeftAllowanceBottom  float64             `json:"zLeftAllowanceBottom"`
+	ToolWidth             float64             `json:"toolWidth"`
+	ZStart                float64             `json:"zStart"`
+	RightFillet           CornerFilletPreview `json:"rightFillet"`
+	LeftFillet            CornerFilletPreview `json:"leftFillet"`
 }
 
 // CalculateResult 计算接口总响应

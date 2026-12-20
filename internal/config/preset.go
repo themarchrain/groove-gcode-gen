@@ -24,6 +24,8 @@ func DefaultParams() model.GrooveParams {
 		L2:            "48",
 		L3:            "8",
 		L4:            "42",
+		R1:            "0",
+		R2:            "0",
 		W:             "4",
 		LayerDepth:    "1",
 		StepOver:      "3",
