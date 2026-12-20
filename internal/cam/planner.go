@@ -97,7 +97,7 @@ func computeOffsets(p parsedParams) (offsetRight, offsetLeft decimal.Decimal) {
 	if p.mode != model.AllowanceNormal {
 		return aSide, aSide
 	}
-	deltaR := p.d.Sub(p.smallD).Div(two)
+	deltaR := p.d1.Sub(p.d2).Div(two)
 	if !deltaR.GreaterThan(decimal.Zero) {
 		return aSide, aSide
 	}
@@ -113,13 +113,13 @@ func computeOffsets(p parsedParams) (offsetRight, offsetLeft decimal.Decimal) {
 		}
 		return root
 	}
-	return aSide.Mul(cosFactor(p.n1.Sub(p.l1))), aSide.Mul(cosFactor(p.l2.Sub(p.n2)))
+	return aSide.Mul(cosFactor(p.l3.Sub(p.l1))), aSide.Mul(cosFactor(p.l2.Sub(p.l4)))
 }
 
 func nominalWalls(x decimal.Decimal, p parsedParams) (zLeftNom, zRightNom decimal.Decimal) {
-	t := p.d.Sub(x).Div(p.d.Sub(p.smallD))
-	zRightNom = p.l1.Add(t.Mul(p.n1.Sub(p.l1))).Neg()
-	zLeftNom = p.l2.Sub(t.Mul(p.l2.Sub(p.n2))).Neg()
+	t := p.d1.Sub(x).Div(p.d1.Sub(p.d2))
+	zRightNom = p.l1.Add(t.Mul(p.l3.Sub(p.l1))).Neg()
+	zLeftNom = p.l2.Sub(t.Mul(p.l2.Sub(p.l4))).Neg()
 	return zLeftNom, zRightNom
 }
 
@@ -144,13 +144,13 @@ func buildGeometryPreview(p parsedParams, xTarget, offsetRight, offsetLeft decim
 	zLeftTop := p.l2.Neg().Add(offsetLeft)
 	zLeftBottom, zRightBottom := wallBounds(xTarget, p, offsetRight, offsetLeft)
 	return &model.GeometryPreview{
-		DMajor:                coordFloat(p.d),
-		DMinor:                coordFloat(p.smallD),
+		DMajor:                coordFloat(p.d1),
+		DMinor:                coordFloat(p.d2),
 		XTarget:               coordFloat(xTarget),
 		ZPointA:               coordFloat(p.l1.Neg()),
 		ZPointB:               coordFloat(p.l2.Neg()),
-		ZPointC:               coordFloat(p.n1.Neg()),
-		ZPointD:               coordFloat(p.n2.Neg()),
+		ZPointC:               coordFloat(p.l3.Neg()),
+		ZPointD:               coordFloat(p.l4.Neg()),
 		ZRightAllowanceTop:    coordFloat(zRightTop),
 		ZLeftAllowanceTop:     coordFloat(zLeftTop),
 		ZRightAllowanceBottom: coordFloat(zRightBottom),
@@ -169,16 +169,16 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 	}
 
 	offsetRight, offsetLeft := computeOffsets(p)
-	xTarget := p.smallD.Add(p.allowance)
+	xTarget := p.d2.Add(p.allowance)
 	res.Geometry = buildGeometryPreview(p, xTarget, offsetRight, offsetLeft)
 
 	emitter := newStepEmitter(formatFeed(p.feed))
-	if !emitter.emit(model.MoveG00, "approach", 0, p.zStart, p.d.Add(two)) {
+	if !emitter.emit(model.MoveG00, "approach", 0, p.zStart, p.d1.Add(two)) {
 		return stepLimitExceededResult()
 	}
 
-	xCur := p.d
-	xPrev := p.d
+	xCur := p.d1
+	xPrev := p.d1
 	layerIndex := 0
 	for {
 		xNext := xCur.Sub(p.layerDepth)
@@ -287,7 +287,7 @@ func Calculate(params model.GrooveParams) model.CalculateResult {
 		xCur = target
 	}
 
-	exitX := p.d.Add(hundred)
+	exitX := p.d1.Add(hundred)
 	if !emitter.emit(model.MoveG00, "exit", 0, emitter.curZ, exitX) {
 		return stepLimitExceededResult()
 	}

@@ -164,12 +164,12 @@ export namespace model {
 	}
 	
 	export class GrooveParams {
-	    dMajor: string;
-	    dMinor: string;
+	    d1: string;
+	    d2: string;
 	    l1: string;
 	    l2: string;
-	    n1: string;
-	    n2: string;
+	    l3: string;
+	    l4: string;
 	    w: string;
 	    layerDepth: string;
 	    stepOver: string;
@@ -185,12 +185,12 @@ export namespace model {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.dMajor = source["dMajor"];
-	        this.dMinor = source["dMinor"];
+	        this.d1 = source["d1"];
+	        this.d2 = source["d2"];
 	        this.l1 = source["l1"];
 	        this.l2 = source["l2"];
-	        this.n1 = source["n1"];
-	        this.n2 = source["n2"];
+	        this.l3 = source["l3"];
+	        this.l4 = source["l4"];
 	        this.w = source["w"];
 	        this.layerDepth = source["layerDepth"];
 	        this.stepOver = source["stepOver"];

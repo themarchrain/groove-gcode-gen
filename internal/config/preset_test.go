@@ -53,12 +53,12 @@ func TestDefaultParamsAreCalculable(t *testing.T) {
 func TestSaveAndLoadPresetRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "groove-gcode-gen", "last_preset.json")
 	want := model.GrooveParams{
-		D:             "52.3",
-		SmallD:        "28.1",
+		D1:            "52.3",
+		D2:            "28.1",
 		L1:            "3.1",
 		L2:            "71.4",
-		N1:            "7.2",
-		N2:            "67.6",
+		L3:            "7.2",
+		L4:            "67.6",
 		W:             "3.5",
 		LayerDepth:    "0.8",
 		StepOver:      "2.2",
@@ -83,6 +83,16 @@ func TestSaveAndLoadPresetRoundTrip(t *testing.T) {
 	if !strings.HasSuffix(string(data), "\n") {
 		t.Fatalf("saved preset should end with newline: %q", data)
 	}
+	for _, key := range []string{`"d1"`, `"d2"`, `"l1"`, `"l2"`, `"l3"`, `"l4"`} {
+		if !strings.Contains(string(data), key) {
+			t.Fatalf("saved preset missing key %s: %s", key, data)
+		}
+	}
+	for _, key := range []string{`"dMajor"`, `"dMinor"`, `"n1"`, `"n2"`} {
+		if strings.Contains(string(data), key) {
+			t.Fatalf("saved preset must not write legacy key %s: %s", key, data)
+		}
+	}
 
 	got, err := loadPresetFrom(path)
 	if err != nil {
@@ -106,7 +116,7 @@ func TestLoadPresetRejectsCorruptJSON(t *testing.T) {
 
 func TestLoadPresetFillsMissingKeysWithDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "last_preset.json")
-	if err := os.WriteFile(path, []byte(`{"dMajor":"51.2","feed":"0.2","safeRetract":false}`), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(`{"d1":"51.2","feed":"0.2","safeRetract":false}`), 0o644); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)
 	}
 
@@ -115,12 +125,96 @@ func TestLoadPresetFillsMissingKeysWithDefaults(t *testing.T) {
 		t.Fatalf("loadPresetFrom() error = %v", err)
 	}
 	want := DefaultParams()
-	want.D = "51.2"
+	want.D1 = "51.2"
 	want.Feed = "0.2"
 	want.SafeRetract = false
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("loadPresetFrom() = %#v, want %#v", got, want)
 	}
+}
+
+func writePreset(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "last_preset.json")
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatalf("os.WriteFile() error = %v", err)
+	}
+	return path
+}
+
+func assertPresetLoad(t *testing.T, body string, want model.GrooveParams) {
+	t.Helper()
+	got, err := loadPresetFrom(writePreset(t, body))
+	if err != nil {
+		t.Fatalf("loadPresetFrom() error = %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("loadPresetFrom(%s) = %#v, want %#v", body, got, want)
+	}
+}
+
+func TestLoadPresetMigratesLegacyKeys(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "52.3"
+	want.D2 = "28.1"
+	want.L3 = "7.2"
+	want.L4 = "67.6"
+	assertPresetLoad(t, `{"dMajor":"52.3","dMinor":"28.1","n1":"7.2","n2":"67.6"}`, want)
+}
+
+func TestLoadPresetMigratesLegacyKeysAlongsideUnchangedKeys(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "52.3"
+	want.D2 = "28.1"
+	want.L1 = "3.1"
+	want.L2 = "71.4"
+	want.L3 = "7.2"
+	want.L4 = "67.6"
+	want.Feed = "0.12"
+	want.SafeRetract = false
+	assertPresetLoad(t, `{"dMajor":"52.3","dMinor":"28.1","l1":"3.1","l2":"71.4","n1":"7.2","n2":"67.6","feed":"0.12","safeRetract":false}`, want)
+}
+
+func TestLoadPresetLeavesMissingLegacyKeysAtDefaults(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "52.3"
+	want.L4 = "67.6"
+	assertPresetLoad(t, `{"dMajor":"52.3","n2":"67.6"}`, want)
+}
+
+func TestLoadPresetPrefersCurrentKeysOverLegacyKeys(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "51"
+	want.D2 = "29"
+	want.L3 = "9"
+	want.L4 = "41"
+	assertPresetLoad(t, `{"d1":"51","d2":"29","l3":"9","l4":"41","dMajor":"52.3","dMinor":"28.1","n1":"7.2","n2":"67.6"}`, want)
+}
+
+func TestLoadPresetMigratesEachLegacyKeyIndependently(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = "51"
+	want.D2 = "28.1"
+	want.L4 = "67.6"
+	assertPresetLoad(t, `{"d1":"51","dMinor":"28.1","n2":"67.6"}`, want)
+}
+
+func TestLoadPresetTreatsAnEmptyCurrentKeyAsPresent(t *testing.T) {
+	want := DefaultParams()
+	want.D1 = ""
+	assertPresetLoad(t, `{"d1":"","dMajor":"52.3"}`, want)
+}
+
+func TestLoadPresetIgnoresUnparsableLegacyValues(t *testing.T) {
+	want := DefaultParams()
+	want.D2 = "28.1"
+	assertPresetLoad(t, `{"dMajor":52.3,"dMinor":"28.1"}`, want)
+}
+
+func TestLoadPresetIgnoresNullLegacyValues(t *testing.T) {
+	want := DefaultParams()
+	want.D2 = "28.1"
+	assertPresetLoad(t, `{"dMajor":null,"dMinor":"28.1"}`, want)
 }
 
 func TestPresetPathUsesUserConfigDir(t *testing.T) {

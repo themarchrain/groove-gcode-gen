@@ -18,12 +18,12 @@ const (
 // DefaultParams 返回首次启动或重置时使用的默认参数。
 func DefaultParams() model.GrooveParams {
 	return model.GrooveParams{
-		D:             "50",
-		SmallD:        "30",
+		D1:            "50",
+		D2:            "30",
 		L1:            "4",
 		L2:            "48",
-		N1:            "8",
-		N2:            "42",
+		L3:            "8",
+		L4:            "42",
 		W:             "4",
 		LayerDepth:    "1",
 		StepOver:      "3",
@@ -78,7 +78,36 @@ func loadPresetFrom(path string) (model.GrooveParams, error) {
 	if err := json.Unmarshal(data, &params); err != nil {
 		return model.GrooveParams{}, fmt.Errorf("解析本地预设失败：%w", err)
 	}
+	backfillLegacyKeys(data, &params)
 	return params, nil
+}
+
+// backfillLegacyKeys 把旧版本预设的键名回填到改名后的字段：当前键存在时不动，旧键不是字符串时保持默认值。
+func backfillLegacyKeys(data []byte, params *model.GrooveParams) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return
+	}
+	keys := []struct {
+		current string
+		legacy  string
+		target  *string
+	}{
+		{"d1", "dMajor", &params.D1},
+		{"d2", "dMinor", &params.D2},
+		{"l3", "n1", &params.L3},
+		{"l4", "n2", &params.L4},
+	}
+	for _, key := range keys {
+		if _, exists := raw[key.current]; exists {
+			continue
+		}
+		var legacy *string
+		if json.Unmarshal(raw[key.legacy], &legacy) != nil || legacy == nil {
+			continue
+		}
+		*key.target = *legacy
+	}
 }
 
 func savePresetTo(path string, params model.GrooveParams) error {

@@ -70,7 +70,7 @@ const defaultExportName = computed(() => {
   if (!geometry) {
     return 'groove_gcode.nc'
   }
-  return `groove_D${geometry.dMajor}_d${geometry.dMinor}.nc`
+  return `groove_D1_${geometry.dMajor}_D2_${geometry.dMinor}.nc`
 })
 
 function hasWailsBridge(): boolean {

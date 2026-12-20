@@ -4,9 +4,10 @@ import type { ValidationIssue } from '../src/types/cam.ts'
 import { formatIssueMessage } from '../src/utils/issueMessage.ts'
 
 const LABELS = new Map<string, string>([
-  ['dMajor', '大径 D'],
-  ['dMinor', '槽底小径 d'],
+  ['d1', '大径 D1'],
+  ['d2', '槽底小径 D2'],
   ['l1', '右槽口 L1'],
+  ['l3', '右槽底 L3'],
   ['stepOver', '横向步距 S'],
   ['feed', '进给速度 F'],
   ['zStart', '初始安全 Z_start'],
@@ -27,14 +28,16 @@ test('formatIssueMessage keeps messages that already name their field', () => {
   const resolution = '横向步距 S 不能小于最小分辨率 0.001 mm'
   assert.equal(message('stepOver', 'ERR_STEP_MIN_RESOLUTION', resolution), resolution)
 
-  const order = '轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工'
+  const order = '轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工'
   assert.equal(message('l1', 'ERR_GEOMETRY_ORDER', order), order)
+  assert.equal(message('l3', 'ERR_GEOMETRY_ORDER', order), order)
 })
 
 test('formatIssueMessage matches the field symbol as a case-sensitive whole token', () => {
-  const diameters = '零件大径 D 必须严格大于槽底小径 d'
-  assert.equal(message('dMinor', 'ERR_D_MINOR_POSITIVE', diameters), diameters)
-  assert.equal(message('dMinor', 'ERR_PARSE_DECIMAL', '大径 D 取值异常'), '槽底小径 d：大径 D 取值异常')
+  const diameters = '零件大径 D1 必须严格大于槽底小径 D2'
+  assert.equal(message('d2', 'ERR_D_MINOR_POSITIVE', diameters), diameters)
+  assert.equal(message('d2', 'ERR_PARSE_DECIMAL', '大径 D1 取值异常'), '槽底小径 D2：大径 D1 取值异常')
+  assert.equal(message('d1', 'ERR_PARSE_DECIMAL', '槽底小径 D2 取值异常'), '大径 D1：槽底小径 D2 取值异常')
   assert.equal(message('feed', 'ERR_PARSE_DECIMAL', 'FANUC 格式输出已启用'), '进给速度 F：FANUC 格式输出已启用')
 })
 

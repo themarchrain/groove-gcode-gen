@@ -28,12 +28,12 @@ const (
 
 // GrooveParams 用户输入参数（十进制数字字符串，单位 mm 与 mm/r）
 type GrooveParams struct {
-	D             string        `json:"dMajor"`
-	SmallD        string        `json:"dMinor"`
+	D1            string        `json:"d1"`
+	D2            string        `json:"d2"`
 	L1            string        `json:"l1"`
 	L2            string        `json:"l2"`
-	N1            string        `json:"n1"`
-	N2            string        `json:"n2"`
+	L3            string        `json:"l3"`
+	L4            string        `json:"l4"`
 	W             string        `json:"w"`
 	LayerDepth    string        `json:"layerDepth"`
 	StepOver      string        `json:"stepOver"`

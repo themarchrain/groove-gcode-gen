@@ -9,12 +9,12 @@ import (
 )
 
 type parsedParams struct {
-	d           decimal.Decimal
-	smallD      decimal.Decimal
+	d1          decimal.Decimal
+	d2          decimal.Decimal
 	l1          decimal.Decimal
 	l2          decimal.Decimal
-	n1          decimal.Decimal
-	n2          decimal.Decimal
+	l3          decimal.Decimal
+	l4          decimal.Decimal
 	w           decimal.Decimal
 	layerDepth  decimal.Decimal
 	stepOver    decimal.Decimal
@@ -32,12 +32,12 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 		raw    string
 		target *decimal.Decimal
 	}{
-		{"dMajor", params.D, &p.d},
-		{"dMinor", params.SmallD, &p.smallD},
+		{"d1", params.D1, &p.d1},
+		{"d2", params.D2, &p.d2},
 		{"l1", params.L1, &p.l1},
 		{"l2", params.L2, &p.l2},
-		{"n1", params.N1, &p.n1},
-		{"n2", params.N2, &p.n2},
+		{"l3", params.L3, &p.l3},
+		{"l4", params.L4, &p.l4},
 		{"w", params.W, &p.w},
 		{"layerDepth", params.LayerDepth, &p.layerDepth},
 		{"stepOver", params.StepOver, &p.stepOver},
@@ -88,11 +88,11 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 		})
 	}
 
-	if p.smallD.LessThanOrEqual(decimal.Zero) {
-		addError("dMinor", "ERR_D_MINOR_POSITIVE", "槽底小径 d 必须大于 0")
+	if p.d2.LessThanOrEqual(decimal.Zero) {
+		addError("d2", "ERR_D_MINOR_POSITIVE", "槽底小径 D2 必须大于 0")
 	}
-	if p.d.LessThanOrEqual(p.smallD) {
-		addError("dMajor", "ERR_D_MAJOR_GT_MINOR", "零件大径 D 必须严格大于槽底小径 d")
+	if p.d1.LessThanOrEqual(p.d2) {
+		addError("d1", "ERR_D_MAJOR_GT_MINOR", "零件大径 D1 必须严格大于槽底小径 D2")
 	}
 	if p.w.LessThanOrEqual(decimal.Zero) {
 		addError("w", "ERR_W_POSITIVE", "切槽刀宽度 W 必须大于 0")
@@ -118,25 +118,25 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 	geometryValid := true
 	switch {
 	case p.l1.IsNegative():
-		addError("l1", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
+		addError("l1", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
 		geometryValid = false
-	case p.n1.LessThan(p.l1):
-		addError("n1", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
+	case p.l3.LessThan(p.l1):
+		addError("l3", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
 		geometryValid = false
-	case p.n2.LessThanOrEqual(p.n1):
-		addError("n2", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
+	case p.l4.LessThanOrEqual(p.l3):
+		addError("l4", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
 		geometryValid = false
-	case p.l2.LessThan(p.n2):
-		addError("l2", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
+	case p.l2.LessThan(p.l4):
+		addError("l2", "ERR_GEOMETRY_ORDER", "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工")
 		geometryValid = false
 	}
 
-	if p.allowance.GreaterThanOrEqual(decimal.Zero) && p.d.GreaterThan(p.smallD) {
-		xTarget := p.smallD.Add(p.allowance)
-		if xTarget.GreaterThanOrEqual(p.d) {
-			addError("allowance", "ERR_NO_CUT_DEPTH", "槽底小径加留余量 (d + A) 已达到或超过大径 D，无有效切削深度")
+	if p.allowance.GreaterThanOrEqual(decimal.Zero) && p.d1.GreaterThan(p.d2) {
+		xTarget := p.d2.Add(p.allowance)
+		if xTarget.GreaterThanOrEqual(p.d1) {
+			addError("allowance", "ERR_NO_CUT_DEPTH", "槽底小径加留余量 (D2 + A) 已达到或超过大径 D1，无有效切削深度")
 		} else if geometryValid && p.w.GreaterThan(decimal.Zero) && p.layerDepth.GreaterThan(decimal.Zero) {
-			xFirst := p.d.Sub(p.layerDepth)
+			xFirst := p.d1.Sub(p.layerDepth)
 			if xFirst.LessThanOrEqual(xTarget.Add(minStepEps)) {
 				xFirst = xTarget
 			}

@@ -11,12 +11,12 @@ import (
 
 func standardParams() model.GrooveParams {
 	return model.GrooveParams{
-		D:             "50.5",
-		SmallD:        "27",
+		D1:            "50.5",
+		D2:            "27",
 		L1:            "3.2",
 		L2:            "70.8",
-		N1:            "6",
-		N2:            "68",
+		L3:            "6",
+		L4:            "68",
 		W:             "4.0",
 		LayerDepth:    "1.0",
 		StepOver:      "3.0",
@@ -290,8 +290,8 @@ func TestTC01_StandardExample(t *testing.T) {
 func TestTC02_AsymmetricWalls(t *testing.T) {
 	p := standardParams()
 	p.L1 = "2"
-	p.N1 = "5"
-	p.N2 = "40"
+	p.L3 = "5"
+	p.L4 = "40"
 	p.L2 = "55"
 	res := Calculate(p)
 	assertValid(t, res)
@@ -363,12 +363,12 @@ func TestTC02_AsymmetricWalls(t *testing.T) {
 
 func TestTC03_DepthAndHorizontalRemainders(t *testing.T) {
 	p := model.GrooveParams{
-		D:             "30",
-		SmallD:        "20",
+		D1:            "30",
+		D2:            "20",
 		L1:            "2",
 		L2:            "11",
-		N1:            "2",
-		N2:            "11",
+		L3:            "2",
+		L4:            "11",
 		W:             "2.0",
 		LayerDepth:    "3",
 		StepOver:      "1.7",
@@ -446,12 +446,12 @@ func TestTC03_DepthAndHorizontalRemainders(t *testing.T) {
 
 func TestTC04_DecimalPrecisionTrap(t *testing.T) {
 	p := model.GrooveParams{
-		D:             "50.3",
-		SmallD:        "49.0",
+		D1:            "50.3",
+		D2:            "49.0",
 		L1:            "1",
 		L2:            "11",
-		N1:            "2",
-		N2:            "10",
+		L3:            "2",
+		L4:            "10",
 		W:             "2.0",
 		LayerDepth:    "0.1",
 		StepOver:      "1.0",
@@ -506,12 +506,12 @@ func TestTC04_DecimalPrecisionTrap(t *testing.T) {
 
 func TestTC05_DeepLayerTruncation(t *testing.T) {
 	p := model.GrooveParams{
-		D:             "40",
-		SmallD:        "20",
+		D1:            "40",
+		D2:            "20",
 		L1:            "2",
 		L2:            "16",
-		N1:            "8",
-		N2:            "10",
+		L3:            "8",
+		L4:            "10",
 		W:             "3.0",
 		LayerDepth:    "1",
 		StepOver:      "1.5",
@@ -562,12 +562,12 @@ func TestTC05_DeepLayerTruncation(t *testing.T) {
 
 func TestTC06_SingleCutWhenWidthEqualsTool(t *testing.T) {
 	p := model.GrooveParams{
-		D:             "30",
-		SmallD:        "20",
+		D1:            "30",
+		D2:            "20",
 		L1:            "5",
 		L2:            "9",
-		N1:            "5",
-		N2:            "9",
+		L3:            "5",
+		L4:            "9",
 		W:             "4.0",
 		LayerDepth:    "1",
 		StepOver:      "2.0",
@@ -688,12 +688,12 @@ func TestTC07_RetractCollisionProtection(t *testing.T) {
 
 func TestTC08_NormalAllowanceMode(t *testing.T) {
 	base := model.GrooveParams{
-		D:             "50",
-		SmallD:        "30",
+		D1:            "50",
+		D2:            "30",
 		L1:            "3",
 		L2:            "80",
-		N1:            "20",
-		N2:            "50",
+		L3:            "20",
+		L4:            "50",
 		W:             "4.0",
 		LayerDepth:    "1",
 		StepOver:      "3.0",
@@ -763,9 +763,9 @@ func TestTC09_ValidationErrors(t *testing.T) {
 	}{
 		{
 			name:    "invalid decimal",
-			mutate:  func(p *model.GrooveParams) { p.D = "abc" },
+			mutate:  func(p *model.GrooveParams) { p.D1 = "abc" },
 			code:    "ERR_PARSE_DECIMAL",
-			field:   "dMajor",
+			field:   "d1",
 			message: "请输入有效的数值",
 		},
 		{
@@ -777,17 +777,17 @@ func TestTC09_ValidationErrors(t *testing.T) {
 		},
 		{
 			name:    "small diameter not positive",
-			mutate:  func(p *model.GrooveParams) { p.SmallD = "0" },
+			mutate:  func(p *model.GrooveParams) { p.D2 = "0" },
 			code:    "ERR_D_MINOR_POSITIVE",
-			field:   "dMinor",
-			message: "槽底小径 d 必须大于 0",
+			field:   "d2",
+			message: "槽底小径 D2 必须大于 0",
 		},
 		{
 			name:    "major not greater than minor",
-			mutate:  func(p *model.GrooveParams) { p.D = "27" },
+			mutate:  func(p *model.GrooveParams) { p.D1 = "27" },
 			code:    "ERR_D_MAJOR_GT_MINOR",
-			field:   "dMajor",
-			message: "零件大径 D 必须严格大于槽底小径 d",
+			field:   "d1",
+			message: "零件大径 D1 必须严格大于槽底小径 D2",
 		},
 		{
 			name:    "tool width not positive",
@@ -836,42 +836,42 @@ func TestTC09_ValidationErrors(t *testing.T) {
 			mutate:  func(p *model.GrooveParams) { p.L1 = "-1" },
 			code:    "ERR_GEOMETRY_ORDER",
 			field:   "l1",
-			message: "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
+			message: "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
 		},
 		{
-			name:    "l1 greater than n1",
+			name:    "l1 greater than l3",
 			mutate:  func(p *model.GrooveParams) { p.L1 = "7" },
 			code:    "ERR_GEOMETRY_ORDER",
-			field:   "n1",
-			message: "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
+			field:   "l3",
+			message: "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
 		},
 		{
-			name:    "n2 not greater than n1",
-			mutate:  func(p *model.GrooveParams) { p.N2 = "6" },
+			name:    "l4 not greater than l3",
+			mutate:  func(p *model.GrooveParams) { p.L4 = "6" },
 			code:    "ERR_GEOMETRY_ORDER",
-			field:   "n2",
-			message: "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
+			field:   "l4",
+			message: "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
 		},
 		{
-			name:    "l2 less than n2",
+			name:    "l2 less than l4",
 			mutate:  func(p *model.GrooveParams) { p.L2 = "60" },
 			code:    "ERR_GEOMETRY_ORDER",
 			field:   "l2",
-			message: "轴向距离必须满足 0 ≤ L1 ≤ N1 < N2 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
+			message: "轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工",
 		},
 		{
 			name:    "no cut depth",
 			mutate:  func(p *model.GrooveParams) { p.Allowance = "24" },
 			code:    "ERR_NO_CUT_DEPTH",
 			field:   "allowance",
-			message: "槽底小径加留余量 (d + A) 已达到或超过大径 D，无有效切削深度",
+			message: "槽底小径加留余量 (D2 + A) 已达到或超过大径 D1，无有效切削深度",
 		},
 		{
 			name: "top width too narrow",
 			mutate: func(p *model.GrooveParams) {
 				p.L1 = "10"
-				p.N1 = "10"
-				p.N2 = "11"
+				p.L3 = "10"
+				p.L4 = "11"
 				p.L2 = "11"
 			},
 			code:    "ERR_TOP_WIDTH_TOO_NARROW",
@@ -909,7 +909,7 @@ func TestTC09_ValidationErrors(t *testing.T) {
 
 	t.Run("multiple parse errors collected", func(t *testing.T) {
 		p := standardParams()
-		p.D = ""
+		p.D1 = ""
 		p.W = "oops"
 		res := Calculate(p)
 		if res.Valid {
@@ -921,8 +921,8 @@ func TestTC09_ValidationErrors(t *testing.T) {
 				fields[is.Field] = true
 			}
 		}
-		if !fields["dMajor"] || !fields["w"] {
-			t.Fatalf("parse errors fields = %v, want dMajor and w", fields)
+		if !fields["d1"] || !fields["w"] {
+			t.Fatalf("parse errors fields = %v, want d1 and w", fields)
 		}
 	})
 }
@@ -1024,12 +1024,12 @@ func TestUpwardRetractStepsUseRetractPhase(t *testing.T) {
 
 func TestStepLimitExceededClearsResult(t *testing.T) {
 	p := model.GrooveParams{
-		D:             "100",
-		SmallD:        "99",
+		D1:            "100",
+		D2:            "99",
 		L1:            "1",
 		L2:            "70",
-		N1:            "1",
-		N2:            "68",
+		L3:            "1",
+		L4:            "68",
 		W:             "2.0",
 		LayerDepth:    "1",
 		StepOver:      "0.001",
@@ -1110,8 +1110,8 @@ func TestTC10_FanucFormatCompliance(t *testing.T) {
 	re := regexp.MustCompile(`^(G00|G01)( X-?\d+\.\d{3})?( Z-?\d+\.\d{3})?( F\d+\.\d+)?$`)
 	asym := standardParams()
 	asym.L1 = "2"
-	asym.N1 = "5"
-	asym.N2 = "40"
+	asym.L3 = "5"
+	asym.L4 = "40"
 	asym.L2 = "55"
 	norm := standardParams()
 	norm.AllowanceMode = model.AllowanceNormal

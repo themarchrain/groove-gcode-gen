@@ -18,7 +18,7 @@ export interface DiagramLabel {
 }
 
 export interface AxialDim {
-  field: 'n1' | 'l1' | 'n2' | 'l2'
+  field: 'l3' | 'l1' | 'l4' | 'l2'
   x: number
   y: number
   featureY: number
@@ -51,9 +51,9 @@ interface LabelCandidate {
   raise?: (top: number) => LabelCandidate
 }
 
-const FALLBACK = { dMajor: 50.5, dMinor: 27, l1: 3.2, n1: 6, n2: 68, l2: 70.8, w: 4 }
+const FALLBACK = { d1: 50.5, d2: 27, l1: 3.2, l3: 6, l4: 68, l2: 70.8, w: 4 }
 
-// 左右留白需容纳四位整数加三位小数的 D / W 标注盒：左侧看 D_DIM_X，右侧看 FACE_X 到 VIEWBOX_WIDTH
+// 左右留白需容纳四位整数加三位小数的 D1 / W 标注盒：左侧看 D_DIM_X，右侧看 FACE_X 到 VIEWBOX_WIDTH
 const VIEWBOX_WIDTH = 474
 const VIEWBOX_HEIGHT = 228
 const FONT = { dim: 12, small: 11, corner: 13, ref: 12 }
@@ -68,8 +68,8 @@ const FACE_EXT_BOTTOM = 226
 const GROOVE_SPAN_MAX = FACE_X - OUTER_LEFT_X - 44
 const SCALE_MIN = 0.35
 const SCALE_MAX = 4
-const AXIAL_ROW = { n1: 22, l1: 42, n2: 198, l2: 218 }
-const D_DIM_X = 80
+const AXIAL_ROW = { l3: 22, l1: 42, l4: 198, l2: 218 }
+const D_DIM_X = 90
 const TICK_HALF = 6
 const TOOL_OFFSET_X = 16
 const TOOL_TOP = 22
@@ -221,22 +221,22 @@ function placePair(
 }
 
 export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
-  const dMajor = Math.max(readNumber(params.dMajor, FALLBACK.dMajor), 1)
-  const dMinor = clamp(readNumber(params.dMinor, FALLBACK.dMinor), Math.min(0.5, dMajor * 0.1), dMajor * 0.94)
+  const d1 = Math.max(readNumber(params.d1, FALLBACK.d1), 1)
+  const d2 = clamp(readNumber(params.d2, FALLBACK.d2), Math.min(0.5, d1 * 0.1), d1 * 0.94)
   const l1 = clamp(readNumber(params.l1, FALLBACK.l1), 0, 300)
-  const n1 = clamp(readNumber(params.n1, FALLBACK.n1), l1 + 0.4, 340)
-  const n2 = clamp(readNumber(params.n2, FALLBACK.n2), n1 + 0.4, 360)
-  const l2 = clamp(readNumber(params.l2, FALLBACK.l2), n2 + 0.4, 380)
+  const l3 = clamp(readNumber(params.l3, FALLBACK.l3), l1 + 0.4, 340)
+  const l4 = clamp(readNumber(params.l4, FALLBACK.l4), l3 + 0.4, 360)
+  const l2 = clamp(readNumber(params.l2, FALLBACK.l2), l4 + 0.4, 380)
   const w = Math.max(readNumber(params.w, FALLBACK.w), 0.5)
 
-  const innerR = OUTER_R * clamp(dMinor / dMajor, 0.24, 0.88)
+  const innerR = OUTER_R * clamp(d2 / d1, 0.24, 0.88)
   const innerTop = CENTER_Y - innerR
   const innerBottom = CENTER_Y + innerR
   const scale = clamp(GROOVE_SPAN_MAX / Math.max(l2, 1), SCALE_MIN, SCALE_MAX)
   const xA = FACE_X - l1 * scale
   const xB = FACE_X - l2 * scale
-  const xC = FACE_X - n1 * scale
-  const xD = FACE_X - n2 * scale
+  const xC = FACE_X - l3 * scale
+  const xD = FACE_X - l4 * scale
   const tool = {
     x: FACE_X + TOOL_OFFSET_X,
     y: TOOL_TOP,
@@ -260,9 +260,9 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
   ].join(' ')
 
   const axialDims: AxialDim[] = [
-    { field: 'n1', x: xC, y: AXIAL_ROW.n1, featureY: innerTop },
+    { field: 'l3', x: xC, y: AXIAL_ROW.l3, featureY: innerTop },
     { field: 'l1', x: xA, y: AXIAL_ROW.l1, featureY: OUTER_TOP },
-    { field: 'n2', x: xD, y: AXIAL_ROW.n2, featureY: innerBottom },
+    { field: 'l4', x: xD, y: AXIAL_ROW.l4, featureY: innerBottom },
     { field: 'l2', x: xB, y: AXIAL_ROW.l2, featureY: OUTER_BOTTOM },
   ]
 
@@ -282,10 +282,10 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
   })
 
   const dMajorLabel = createLabel({
-    key: 'dMajor',
-    field: 'dMajor',
+    key: 'd1',
+    field: 'd1',
     kind: 'dim',
-    text: symbolValue('D', params.dMajor),
+    text: symbolValue('D1', params.d1),
     fontSize: FONT.small,
     x: D_DIM_X - CORNER_OFFSET,
     y: CENTER_Y + 4,
@@ -293,12 +293,12 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
   })
 
   const xDimD = (xC + xD) / 2
-  const dMinorText = symbolValue('d', params.dMinor)
+  const dMinorText = symbolValue('D2', params.d2)
 
   // 槽底小径标注放在芯部下沿，与拐点字母分带排布
   const dMinorLabel = createLabel({
-    key: 'dMinor',
-    field: 'dMinor',
+    key: 'd2',
+    field: 'd2',
     kind: 'dim',
     text: dMinorText,
     fontSize: FONT.dim,
@@ -370,16 +370,16 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
 
   const [cornerC, cornerD] = placePair(
     [
-      coreCandidate('c', 'n1', xC + CORNER_OFFSET, innerTop + CORE_ROWS[0], 'start'),
-      coreCandidate('c', 'n1', xC - CORNER_OFFSET, innerTop + CORE_ROWS[0], 'end'),
-      notchCandidate('c', 'n1', xC - CORNER_OFFSET, 'end', xD, xB),
-      notchCandidate('c', 'n1', xC + CORNER_OFFSET, 'start', xC, xA),
+      coreCandidate('c', 'l3', xC + CORNER_OFFSET, innerTop + CORE_ROWS[0], 'start'),
+      coreCandidate('c', 'l3', xC - CORNER_OFFSET, innerTop + CORE_ROWS[0], 'end'),
+      notchCandidate('c', 'l3', xC - CORNER_OFFSET, 'end', xD, xB),
+      notchCandidate('c', 'l3', xC + CORNER_OFFSET, 'start', xC, xA),
     ],
     [
-      coreCandidate('d', 'n2', xD - CORNER_OFFSET, innerTop + CORE_ROWS[0], 'end'),
-      coreCandidate('d', 'n2', xD - CORNER_OFFSET, innerTop + CORE_ROWS[1], 'end'),
-      notchCandidate('d', 'n2', xD + CORNER_OFFSET, 'start', xC, xA),
-      notchCandidate('d', 'n2', xD - CORNER_OFFSET, 'end', xD, xB),
+      coreCandidate('d', 'l4', xD - CORNER_OFFSET, innerTop + CORE_ROWS[0], 'end'),
+      coreCandidate('d', 'l4', xD - CORNER_OFFSET, innerTop + CORE_ROWS[1], 'end'),
+      notchCandidate('d', 'l4', xD + CORNER_OFFSET, 'start', xC, xA),
+      notchCandidate('d', 'l4', xD - CORNER_OFFSET, 'end', xD, xB),
     ],
     [...fixedLabels, cornerA, cornerB],
   )
@@ -410,8 +410,8 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
     corners: [
       { field: 'l1', x: xA, y: OUTER_TOP },
       { field: 'l2', x: xB, y: OUTER_TOP },
-      { field: 'n1', x: xC, y: innerTop },
-      { field: 'n2', x: xD, y: innerTop },
+      { field: 'l3', x: xC, y: innerTop },
+      { field: 'l4', x: xD, y: innerTop },
     ],
     tool,
     labels,

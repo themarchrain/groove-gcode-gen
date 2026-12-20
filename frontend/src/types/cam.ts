@@ -3,12 +3,12 @@ import type { model } from '../../wailsjs/go/models'
 export type AllowanceMode = 'horizontal' | 'normal'
 
 export const NUMERIC_FIELD_KEYS = [
-  'dMajor',
-  'dMinor',
+  'd1',
+  'd2',
   'l1',
   'l2',
-  'n1',
-  'n2',
+  'l3',
+  'l4',
   'w',
   'layerDepth',
   'stepOver',
@@ -21,12 +21,12 @@ export type NumericField = (typeof NUMERIC_FIELD_KEYS)[number]
 export type ParamField = NumericField | 'allowanceMode' | 'safeRetract'
 
 export interface GrooveParams {
-  dMajor: string
-  dMinor: string
+  d1: string
+  d2: string
   l1: string
   l2: string
-  n1: string
-  n2: string
+  l3: string
+  l4: string
   w: string
   layerDepth: string
   stepOver: string
@@ -44,12 +44,12 @@ export type ToolStep = model.ToolStep
 export type CalculateResult = model.CalculateResult
 
 const DEFAULT_PARAMS: Readonly<GrooveParams> = Object.freeze({
-  dMajor: '50',
-  dMinor: '30',
+  d1: '50',
+  d2: '30',
   l1: '4',
   l2: '48',
-  n1: '8',
-  n2: '42',
+  l3: '8',
+  l4: '42',
   w: '4',
   layerDepth: '1',
   stepOver: '3',
@@ -61,12 +61,12 @@ const DEFAULT_PARAMS: Readonly<GrooveParams> = Object.freeze({
 })
 
 const TEST_CASE_PARAMS: Readonly<GrooveParams> = Object.freeze({
-  dMajor: '50.5',
-  dMinor: '27',
+  d1: '50.5',
+  d2: '27',
   l1: '3.2',
   l2: '70.8',
-  n1: '6',
-  n2: '68',
+  l3: '6',
+  l4: '68',
   w: '4',
   layerDepth: '1',
   stepOver: '3',

@@ -48,22 +48,22 @@ function nonNegative(value: number | null): number | null {
 }
 
 function targetDiameterValue(params: GrooveParams): number | null {
-  const dMinor = parse(params.dMinor)
+  const d2 = parse(params.d2)
   const allowance = parse(params.allowance)
-  if (dMinor === null || allowance === null || dMinor <= 0 || allowance < 0) {
+  if (d2 === null || allowance === null || d2 <= 0 || allowance < 0) {
     return null
   }
-  return normalizeNumberValue(dMinor + allowance)
+  return normalizeNumberValue(d2 + allowance)
 }
 
 function layerCountValue(params: GrooveParams): number | null {
-  const dMajor = parse(params.dMajor)
+  const d1 = parse(params.d1)
   const layerDepth = parse(params.layerDepth)
   const targetDiameter = targetDiameterValue(params)
-  if (dMajor === null || layerDepth === null || targetDiameter === null || layerDepth < MIN_STEP_EPS) {
+  if (d1 === null || layerDepth === null || targetDiameter === null || layerDepth < MIN_STEP_EPS) {
     return null
   }
-  const totalDepth = normalizeNumberValue(dMajor - targetDiameter)
+  const totalDepth = normalizeNumberValue(d1 - targetDiameter)
   if (totalDepth <= 0) {
     return null
   }
@@ -80,10 +80,10 @@ function layerText(value: number | null): string {
 }
 
 export function buildDerivedSummary(params: GrooveParams): DerivedSummaryItem[] {
-  const dMajor = parse(params.dMajor)
-  const dMinor = parse(params.dMinor)
+  const d1 = parse(params.d1)
+  const d2 = parse(params.d2)
   const allowance = parse(params.allowance)
-  const sideDepth = positiveDifference(dMajor, positive(dMinor))
+  const sideDepth = positiveDifference(d1, positive(d2))
   const sideAllowance = allowance !== null && allowance >= 0 ? allowance / 2 : null
   const targetDiameter = targetDiameterValue(params)
 
@@ -98,8 +98,8 @@ export function buildDerivedSummary(params: GrooveParams): DerivedSummaryItem[] 
     {
       key: 'bottomWidth',
       label: '槽底宽',
-      formula: 'N2-N1',
-      value: millimetres(positiveDifference(parse(params.n2), nonNegative(parse(params.n1)))),
+      formula: 'L4-L3',
+      value: millimetres(positiveDifference(parse(params.l4), nonNegative(parse(params.l3)))),
       unit: 'mm',
     },
     {
@@ -112,7 +112,7 @@ export function buildDerivedSummary(params: GrooveParams): DerivedSummaryItem[] 
     {
       key: 'targetDiameter',
       label: '目标底径',
-      formula: 'd+A',
+      formula: 'D2+A',
       value: millimetres(targetDiameter),
       unit: 'mm',
     },

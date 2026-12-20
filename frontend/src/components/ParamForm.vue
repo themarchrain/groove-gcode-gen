@@ -44,12 +44,12 @@ const emit = defineEmits<{
 }>()
 
 const geometryFields: NumberFieldDef[] = [
-  { field: 'dMajor', label: '大径 D', unit: 'mm', step: 0.1 },
-  { field: 'dMinor', label: '槽底小径 d', unit: 'mm', step: 0.1 },
+  { field: 'd1', label: '大径 D1', unit: 'mm', step: 0.1 },
+  { field: 'd2', label: '槽底小径 D2', unit: 'mm', step: 0.1 },
   { field: 'l1', label: '右槽口 L1', unit: 'mm', step: 0.1 },
-  { field: 'n1', label: '右槽底 N1', unit: 'mm', step: 0.1 },
+  { field: 'l3', label: '右槽底 L3', unit: 'mm', step: 0.1 },
   { field: 'l2', label: '左槽口 L2', unit: 'mm', step: 0.1 },
-  { field: 'n2', label: '左槽底 N2', unit: 'mm', step: 0.1 },
+  { field: 'l4', label: '左槽底 L4', unit: 'mm', step: 0.1 },
 ]
 
 const cuttingFields: NumberFieldDef[] = [

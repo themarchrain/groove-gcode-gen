@@ -50,8 +50,8 @@ function isActive(field: string): boolean {
         class="face-line"
       />
 
-      <!-- 大径 D 标注 -->
-      <g :class="['dim-group', { active: isActive('dMajor') }]">
+      <!-- 大径 D1 标注 -->
+      <g :class="['dim-group', { active: isActive('d1') }]">
         <line
           :x1="layout.dMajorDim.x"
           :y1="layout.dMajorDim.top"
@@ -89,8 +89,8 @@ function isActive(field: string): boolean {
         />
       </g>
 
-      <!-- 槽底小径 d 标注，尺寸线在文字处断开 -->
-      <g :class="['dim-group', { active: isActive('dMinor') }]">
+      <!-- 槽底小径 D2 标注，尺寸线在文字处断开 -->
+      <g :class="['dim-group', { active: isActive('d2') }]">
         <line
           :x1="layout.dMinorDim.x"
           :y1="layout.innerTop"
@@ -125,7 +125,7 @@ function isActive(field: string): boolean {
       <line :x1="layout.faceX" :y1="layout.faceExtTop" :x2="layout.faceX" :y2="layout.faceTop" class="ext-line" />
       <line :x1="layout.faceX" :y1="layout.faceBottom" :x2="layout.faceX" :y2="layout.faceExtBottom" class="ext-line" />
 
-      <!-- 轴向尺寸标注线：L1 / N1 / N2 / L2 -->
+      <!-- 轴向尺寸标注线：L1 / L3 / L4 / L2 -->
       <g
         v-for="dim in layout.axialDims"
         :key="dim.field"

@@ -185,7 +185,7 @@ const hudToolRange = computed(() => {
 
 function resolveDimensions() {
   const g = geometry.value
-  const D = Math.max(g ? g.dMajor : readParamNumber(props.params.dMajor, 50.5), 1)
+  const D = Math.max(g ? g.dMajor : readParamNumber(props.params.d1, 50.5), 1)
   const l2 = Math.max(g ? Math.abs(g.zPointB) : readParamNumber(props.params.l2, 70.8), 1)
   const zStart = g ? g.zStart : readParamNumber(props.params.zStart, 3)
   return { D, l2, zStart }
@@ -1016,7 +1016,7 @@ function handlePointerUp(event: PointerEvent) {
 
 const paramsSnapshot = computed(() => {
   const p = props.params
-  return `${p.dMajor}|${p.dMinor}|${p.l2}|${p.zStart}|${p.w}`
+  return `${p.d1}|${p.d2}|${p.l2}|${p.zStart}|${p.w}`
 })
 
 watch(
