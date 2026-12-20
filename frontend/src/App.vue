@@ -194,7 +194,6 @@ onMounted(async () => {
 
         <div class="workspace">
           <aside class="left-panel">
-            <GrooveDiagramSvg :params="params" :active-field="activeField" />
             <ParamForm
               :params="params"
               :issues="issues"
@@ -238,14 +237,21 @@ onMounted(async () => {
               />
             </div>
 
-            <GCodeViewer
-              class="gcode-pane"
-              :result="result"
-              :invalid="hasErrors"
-              :selected-line="selectedLine"
-              :default-name="defaultExportName"
-              @seek-line="handleSeekLine"
-            />
+            <div class="bottom-panel">
+              <GrooveDiagramSvg
+                class="diagram-pane"
+                :params="params"
+                :active-field="activeField"
+              />
+              <GCodeViewer
+                class="gcode-pane"
+                :result="result"
+                :invalid="hasErrors"
+                :selected-line="selectedLine"
+                :default-name="defaultExportName"
+                @seek-line="handleSeekLine"
+              />
+            </div>
           </main>
         </div>
 
@@ -308,9 +314,24 @@ onMounted(async () => {
   background: #0b1120;
 }
 
-.gcode-pane {
+.bottom-panel {
+  display: flex;
   flex: 38 1 0;
   min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--border-subtle);
+}
+
+.diagram-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border-subtle);
+}
+
+.gcode-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+  min-height: 0;
 }
 </style>

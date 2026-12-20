@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { NIcon } from 'naive-ui'
+import { CubeOutline } from '@vicons/ionicons5'
 import type { GrooveParams } from '../types/cam'
 
 const props = defineProps<{
@@ -119,14 +121,20 @@ function isActive(field: string): boolean {
 
 <template>
   <div class="diagram-panel">
+    <div class="diagram-bar">
+      <span class="diagram-title">
+        <NIcon size="16"><CubeOutline /></NIcon>
+        <span>几何示意图</span>
+      </span>
+      <span class="diagram-hint">聚焦或悬停参数高亮</span>
+    </div>
     <svg
       class="groove-diagram"
       viewBox="0 0 360 146"
+      preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="外圆倒梯形细腰槽剖面与切槽刀宽度示意图"
     >
-      <text x="10" y="12" class="diagram-hint">几何图例 · 聚焦/悬停参数联动高亮</text>
-
       <!-- 中心线与坐标基准端面 -->
       <line :x1="44" :y1="geom.centerY" x2="334" :y2="geom.centerY" class="center-line" />
 
@@ -219,24 +227,56 @@ function isActive(field: string): boolean {
 
 <style scoped>
 .diagram-panel {
-  flex: 0 0 auto;
-  padding: 7px 12px 5px;
-  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: #f8fafc;
+}
+
+.diagram-bar {
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  background: #ffffff;
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.diagram-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.diagram-title :deep(.n-icon) {
+  color: var(--color-primary);
+}
+
+.diagram-hint {
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .groove-diagram {
   display: block;
+  flex: 1 1 auto;
   width: 100%;
-  height: auto;
+  height: 100%;
+  min-height: 0;
   overflow: visible;
-}
-
-.diagram-hint {
-  fill: #94a3b8;
-  font-family: var(--font-sans);
-  font-size: 7.5px;
-  letter-spacing: 0.02em;
 }
 
 .center-line {
