@@ -102,6 +102,86 @@ const SHARP: Snapshot = {
   leftFillet: { ...HORIZONTAL.leftFillet, radius: 0, effectiveRadius: 0 },
 }
 
+// 左斜壁竖直（L2 = L4）且 R2 > A/2：允许圆弧切在槽底，起始角必须落在 -π 而非 +π
+const LEFT_STRAIGHT: Snapshot = {
+  ...HORIZONTAL,
+  dMajor: 50,
+  dMinor: 30,
+  xTarget: 32,
+  zPointA: -4,
+  zPointB: -20,
+  zPointC: -8,
+  zPointD: -20,
+  zRightAllowanceTop: -5,
+  zLeftAllowanceTop: -19,
+  zRightAllowanceBottom: -11.385164807134505,
+  zLeftAllowanceBottom: -14,
+  rightFillet: {
+    radius: 5,
+    centerZ: -11.385164807134505,
+    centerR: 20,
+    wallTanZ: -6.742781352708207,
+    wallTanR: 18.14304661822948,
+    bottomTanZ: -11.385164807134505,
+    effectiveRadius: 4,
+    allowanceWallTanZ: -7.6712580435934665,
+    allowanceWallTanR: 18.514437294583587,
+    allowanceBotTanZ: -11.385164807134505,
+  },
+  leftFillet: {
+    radius: 6,
+    centerZ: -14,
+    centerR: 21,
+    wallTanZ: -20,
+    wallTanR: 21,
+    bottomTanZ: -14,
+    effectiveRadius: 5,
+    allowanceWallTanZ: -19,
+    allowanceWallTanR: 21,
+    allowanceBotTanZ: -14,
+  },
+}
+
+// 合法大圆角（R1 = 34，理论切点 r = 24.958 ≤ 25）使余量圆角切点 allowanceWallTanR = 25.665 超出外圆
+const LARGE_RIGHT: Snapshot = {
+  ...HORIZONTAL,
+  dMajor: 50,
+  dMinor: 30,
+  xTarget: 32,
+  zPointA: -4,
+  zPointB: -90,
+  zPointC: -14,
+  zPointD: -80,
+  zRightAllowanceTop: -5,
+  zLeftAllowanceTop: -89,
+  zRightAllowanceBottom: -28.08326112068523,
+  zLeftAllowanceBottom: -80,
+  rightFillet: {
+    radius: 34,
+    centerZ: -28.08326112068523,
+    centerR: 49,
+    wallTanZ: -4.041630560342616,
+    wallTanR: 24.958369439657385,
+    bottomTanZ: -28.08326112068523,
+    effectiveRadius: 33,
+    allowanceWallTanZ: -4.748737341529164,
+    allowanceWallTanR: 25.665476220843935,
+    allowanceBotTanZ: -28.08326112068523,
+  },
+  leftFillet: {
+    radius: 5,
+    centerZ: -77.92893218813452,
+    centerR: 20,
+    wallTanZ: -81.46446609406726,
+    wallTanR: 16.464466094067262,
+    bottomTanZ: -77.92893218813452,
+    effectiveRadius: 4,
+    allowanceWallTanZ: -80.75735931288071,
+    allowanceWallTanR: 17.17157287525381,
+    allowanceBotTanZ: -77.92893218813452,
+  },
+}
+
 test('allowanceSideProfile falls back to a straight line when the fillet fits inside the allowance', () => {
   for (const snapshot of [SHARP, COVERED]) {
     const g = asPreview(snapshot)
@@ -178,4 +258,61 @@ test('allowanceSideProfile mirrors the offset arc on the left side', () => {
     const distance = Math.hypot(point.z - fillet.centerZ, point.r - fillet.centerR)
     assert.ok(Math.abs(distance - fillet.effectiveRadius) < 1e-9, `point ${JSON.stringify(point)} off the offset arc`)
   }
+})
+
+test('allowanceSideProfile normalizes the left arc start when the left wall is straight', () => {
+  const g = asPreview(LEFT_STRAIGHT)
+  const fillet = LEFT_STRAIGHT.leftFillet
+  const outerR = g.dMajor / 2
+  const bottomR = g.xTarget / 2
+  assert.ok(fillet.radius > 0 && fillet.effectiveRadius > 0 && fillet.allowanceWallTanR < outerR)
+  const points = allowanceSideProfile(g, 'left', 12)
+  assert.equal(points.length, 12 + 3)
+  assert.deepEqual(points[0], { z: g.zLeftAllowanceTop, r: outerR })
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i]
+    assert.ok(
+      point.r >= bottomR - 1e-9 && point.r <= outerR + 1e-9,
+      `point ${i} r=${point.r} leaves [${bottomR}, ${outerR}]`,
+    )
+    if (i > 0) {
+      assert.ok(point.r <= points[i - 1].r + 1e-12, `point ${i} raises r from ${points[i - 1].r} to ${point.r}`)
+    }
+    if (i >= 2) {
+      const distance = Math.hypot(point.z - fillet.centerZ, point.r - fillet.centerR)
+      assert.ok(Math.abs(distance - fillet.effectiveRadius) < 1e-9, `point ${i} is ${distance} from the arc center`)
+    }
+  }
+  const last = points[points.length - 1]
+  assert.ok(Math.abs(last.z - fillet.centerZ) < 1e-9)
+  assert.ok(Math.abs(last.r - bottomR) < 1e-9)
+})
+
+test('allowanceSideProfile starts at the outer diameter when the offset arc tangent lies above it', () => {
+  const g = asPreview(LARGE_RIGHT)
+  const fillet = LARGE_RIGHT.rightFillet
+  const outerR = g.dMajor / 2
+  const bottomR = g.xTarget / 2
+  assert.ok(fillet.allowanceWallTanR > outerR, 'fixture must push the offset arc tangent above D1 / 2')
+  const points = allowanceSideProfile(g, 'right', 24)
+  assert.equal(points.length, 24 + 1)
+  const gap = fillet.centerR - outerR
+  const expectedTopZ = fillet.centerZ + Math.sqrt(fillet.effectiveRadius ** 2 - gap ** 2)
+  assert.ok(Math.abs(points[0].z - expectedTopZ) < 1e-9, `first point z=${points[0].z}, want ${expectedTopZ}`)
+  assert.ok(Math.abs(points[0].r - outerR) < 1e-9)
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i]
+    const distance = Math.hypot(point.z - fillet.centerZ, point.r - fillet.centerR)
+    assert.ok(Math.abs(distance - fillet.effectiveRadius) < 1e-9, `point ${i} is ${distance} from the arc center`)
+    assert.ok(
+      point.r >= bottomR - 1e-9 && point.r <= outerR + 1e-9,
+      `point ${i} r=${point.r} leaves [${bottomR}, ${outerR}]`,
+    )
+    if (i > 0) {
+      assert.ok(point.r <= points[i - 1].r + 1e-12, `point ${i} raises r from ${points[i - 1].r} to ${point.r}`)
+    }
+  }
+  const last = points[points.length - 1]
+  assert.ok(Math.abs(last.z - fillet.centerZ) < 1e-9)
+  assert.ok(Math.abs(last.r - bottomR) < 1e-9)
 })

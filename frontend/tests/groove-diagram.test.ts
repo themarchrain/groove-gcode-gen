@@ -346,6 +346,36 @@ test('buildGrooveDiagram rounds the profile and labels R1 / R2 only for positive
   assertLabelsAreReadable(layout, 'TC-01 with fillets', 15)
 })
 
+function arcSweeps(path: string): string[] {
+  const tokens = path.trim().split(/\s+/)
+  const sweeps: string[] = []
+  let i = 0
+  while (i < tokens.length) {
+    const command = tokens[i++]
+    if (command === 'M' || command === 'L') {
+      i += 2
+    } else if (command === 'A') {
+      sweeps.push(tokens[i + 4])
+      i += 7
+    } else {
+      assert.fail(`unexpected path command ${command}`)
+    }
+  }
+  return sweeps
+}
+
+test('buildGrooveDiagram orients every fillet arc inward on both halves', () => {
+  const layout = buildGrooveDiagram({ ...createTestCaseParams(), r1: '5', r2: '3' })
+  assert.deepEqual(arcSweeps(layout.profilePath), ['0', '0', '0', '0'])
+  assert.deepEqual(
+    layout.filletArcs.map((arc) => ({ field: arc.field, sweeps: arcSweeps(arc.path) })),
+    [
+      { field: 'r1', sweeps: ['1', '0'] },
+      { field: 'r2', sweeps: ['0', '1'] },
+    ],
+  )
+})
+
 test('buildGrooveDiagram reveals a zero-radius label only while its input is active', () => {
   const layout = buildGrooveDiagram(createTestCaseParams(), 'r1')
   assert.equal(textOf(layout, 'r1'), 'R1 0')

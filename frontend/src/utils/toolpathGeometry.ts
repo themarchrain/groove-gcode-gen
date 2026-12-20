@@ -31,19 +31,35 @@ export function allowanceSideProfile(
   }
 
   const tanR = fillet.allowanceWallTanR
+  const steps = Math.max(1, Math.round(arcSteps))
+  const startAngleOf = (z: number, r: number) => {
+    const angle = Math.atan2(r - fillet.centerR, z - fillet.centerZ)
+    // 左直壁时 atan2 对 +0 返回 +π，需折回 -π 才能沿下半圆扫向槽底
+    return side === 'left' && angle > -Math.PI / 2 ? angle - 2 * Math.PI : angle
+  }
+  const appendArc = (startAngle: number) => {
+    const endAngle = -Math.PI / 2
+    for (let i = 1; i <= steps; i++) {
+      const angle = startAngle + ((endAngle - startAngle) * i) / steps
+      points.push({
+        z: fillet.centerZ + fillet.effectiveRadius * Math.cos(angle),
+        r: fillet.centerR + fillet.effectiveRadius * Math.sin(angle),
+      })
+    }
+  }
+  if (tanR >= outerR) {
+    // 余量圆角切点已到外圆或更高：从等距圆弧与外圆的交点起弧，不再画超出毛坯的斜壁段
+    const gap = fillet.centerR - outerR
+    const sideSign = side === 'right' ? 1 : -1
+    const zTop = fillet.centerZ + sideSign * Math.sqrt(Math.max(0, fillet.effectiveRadius ** 2 - gap ** 2))
+    points[0] = { z: zTop, r: outerR }
+    appendArc(startAngleOf(zTop, outerR))
+    return points
+  }
+
   const slope = (vertexZ - mouthZ) / (g.dMinor / 2 - outerR)
   points.push({ z: topZ + (tanR - outerR) * slope, r: tanR })
   points.push({ z: fillet.allowanceWallTanZ, r: tanR })
-
-  const startAngle = Math.atan2(tanR - fillet.centerR, fillet.allowanceWallTanZ - fillet.centerZ)
-  const endAngle = -Math.PI / 2
-  const steps = Math.max(1, Math.round(arcSteps))
-  for (let i = 1; i <= steps; i++) {
-    const angle = startAngle + ((endAngle - startAngle) * i) / steps
-    points.push({
-      z: fillet.centerZ + fillet.effectiveRadius * Math.cos(angle),
-      r: fillet.centerR + fillet.effectiveRadius * Math.sin(angle),
-    })
-  }
+  appendArc(startAngleOf(fillet.allowanceWallTanZ, tanR))
   return points
 }

@@ -648,8 +648,8 @@ function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: Geometr
   const farLeft = tr.screen(zLeft, -outerR)
   const minX = Math.min(origin.x, farLeft.x) - 6
   const maxX = Math.max(origin.x, farLeft.x) + 6
-  const minY = farLeft.y - 6
-  const maxY = origin.y + 6
+  const minY = Math.min(origin.y, farLeft.y) - 6
+  const maxY = Math.max(origin.y, farLeft.y) + 6
   const spacing = 10
   const clipMinX = Math.max(0, minX)
   const clipMaxX = Math.min(view.width, maxX)

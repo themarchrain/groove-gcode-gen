@@ -451,8 +451,8 @@ export function buildGrooveDiagram(params: GrooveParams, activeField: string | n
   const profilePath = [
     `M ${OUTER_LEFT_X} ${OUTER_TOP}`,
     `L ${xB} ${OUTER_TOP}`,
-    ...intoFillet(vertexLeft, upperLeftFillet, 1),
-    ...outOfFillet(vertexRight, upperRightFillet, 1),
+    ...intoFillet(vertexLeft, upperLeftFillet, 0),
+    ...outOfFillet(vertexRight, upperRightFillet, 0),
     `L ${xA} ${OUTER_TOP}`,
     `L ${FACE_X} ${OUTER_TOP}`,
     `L ${FACE_X} ${OUTER_BOTTOM}`,
@@ -471,7 +471,7 @@ export function buildGrooveDiagram(params: GrooveParams, activeField: string | n
     filletArcs.push({ field: 'r1', path: `${highlightArc(upperRightFillet, 1)} ${highlightArc(lowerRightFillet, 0)}` })
   }
   if (upperLeftFillet && lowerLeftFillet) {
-    filletArcs.push({ field: 'r2', path: `${highlightArc(upperLeftFillet, 1)} ${highlightArc(lowerLeftFillet, 0)}` })
+    filletArcs.push({ field: 'r2', path: `${highlightArc(upperLeftFillet, 0)} ${highlightArc(lowerLeftFillet, 1)}` })
   }
 
   const axialDims: AxialDim[] = [
