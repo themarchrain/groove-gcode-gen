@@ -108,13 +108,10 @@ const errorsByField = computed(() => {
   return map
 })
 
+// 字段下只保留红框：错误文案统一显示在底部槽位，避免提示文字改变表单高度
 function fieldError(field: NumericField): string {
   const messages = errorsByField.value.get(field)
   return messages?.length ? messages.join('；') : ''
-}
-
-function hasFieldError(field: NumericField): boolean {
-  return Boolean(fieldError(field))
 }
 
 function numberValue(field: NumericField): number | null {
@@ -204,8 +201,7 @@ const safeRetractFeedback = computed(() =>
             <NFormItem
               :label="field.label"
               :validation-status="fieldError(field.field) ? 'error' : undefined"
-              :feedback="fieldError(field.field) || undefined"
-              :show-feedback="hasFieldError(field.field)"
+              :show-feedback="false"
             >
               <div
                 class="field-control"
@@ -249,8 +245,7 @@ const safeRetractFeedback = computed(() =>
             <NFormItem
               :label="field.label"
               :validation-status="fieldError(field.field) ? 'error' : undefined"
-              :feedback="fieldError(field.field) || undefined"
-              :show-feedback="hasFieldError(field.field)"
+              :show-feedback="false"
             >
               <div
                 class="field-control"
@@ -290,8 +285,7 @@ const safeRetractFeedback = computed(() =>
             <NFormItem
               :label="field.label"
               :validation-status="fieldError(field.field) ? 'error' : undefined"
-              :feedback="fieldError(field.field) || undefined"
-              :show-feedback="hasFieldError(field.field)"
+              :show-feedback="false"
             >
               <div
                 class="field-control"
@@ -340,7 +334,7 @@ const safeRetractFeedback = computed(() =>
     </NForm>
 
     <div class="form-footer">
-      <div class="info-slot" :class="{ 'has-issues': hasIssues }">
+      <div class="info-slot">
         <div v-if="hasIssues" class="validation-stack">
           <NAlert
             v-if="errorIssues.length"
@@ -421,11 +415,13 @@ const safeRetractFeedback = computed(() =>
   background: var(--bg-panel);
 }
 
+/* 右侧常驻滚动条槽位：滚动条出现或消失时表单列宽保持不变 */
 .form-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 10px 12px 2px;
+  padding: 10px 4px 2px 12px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .form-section + .form-section {
@@ -519,21 +515,13 @@ const safeRetractFeedback = computed(() =>
 
 .info-slot {
   flex: 0 0 auto;
-  height: 114px;
-  margin-bottom: 8px;
-  overflow: hidden;
-}
-
-.info-slot.has-issues {
-  height: auto;
-  min-height: 114px;
   max-height: 146px;
+  margin-bottom: 8px;
   overflow-y: auto;
 }
 
 .derived-card {
   box-sizing: border-box;
-  height: 100%;
   padding: 8px 10px;
   background: #f8fafc;
   border: 1px solid var(--border-subtle);
