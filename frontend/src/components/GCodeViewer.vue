@@ -416,22 +416,22 @@ async function handleExport() {
 }
 
 .tok-g {
-  color: #7c3aed;
+  color: #2563eb;
   font-weight: 600;
 }
 
 .tok-m {
-  color: #be185d;
+  color: #7c3aed;
   font-weight: 600;
 }
 
 .tok-tool {
-  color: #15803d;
+  color: #c2410c;
   font-weight: 600;
 }
 
 .tok-speed {
-  color: #b45309;
+  color: #be185d;
   font-weight: 600;
 }
 

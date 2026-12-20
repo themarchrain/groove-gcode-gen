@@ -144,9 +144,9 @@ const programErrorCount = computed(
   () => errorIssues.value.filter((issue) => issue.field === 'programHeader' || issue.field === 'programFooter').length,
 )
 
-// 折叠状态下头尾报错时自动展开并滚动到该区块，保证错误位置可见
-watch(programErrorCount, (count) => {
-  if (count > 0) {
+// 头尾报错时自动展开并滚动到该区块：每次计算都会换一份 issues，手动折叠后再点计算仍会重新展开
+watch([() => props.issues, programErrorCount], () => {
+  if (programErrorCount.value > 0) {
     programExpanded.value = true
     void nextTick(() => programSectionRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
   }

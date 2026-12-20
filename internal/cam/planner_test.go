@@ -280,7 +280,7 @@ func TestTC01_StandardExample(t *testing.T) {
 	// GeometryPreview 关键点
 	g := res.Geometry
 	if !approx(g.DMajor, 50.5, 1e-9) || !approx(g.DMinor, 27, 1e-9) || !approx(g.XTarget, 27.4, 1e-9) {
-		t.Fatalf("geometry D/d/XTarget = %v/%v/%v", g.DMajor, g.DMinor, g.XTarget)
+		t.Fatalf("geometry D1/D2/XTarget = %v/%v/%v", g.DMajor, g.DMinor, g.XTarget)
 	}
 	if !approx(g.ZPointA, -3.2, 1e-9) || !approx(g.ZPointB, -70.8, 1e-9) ||
 		!approx(g.ZPointC, -6, 1e-9) || !approx(g.ZPointD, -68, 1e-9) {

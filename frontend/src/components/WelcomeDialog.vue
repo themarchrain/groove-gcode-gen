@@ -97,7 +97,7 @@ onMounted(async () => {
 
       <div class="welcome-body">
         <p class="welcome-lead">
-          输入零件几何、切槽刀与切削参数，自动规划分层扩切刀路，生成可直接导出的 FANUC G00 / G01 数控程序。
+          输入零件几何（槽底可选圆角 R1 / R2）、切槽刀与切削参数，自动规划分层扩切刀路，生成带可编辑程序头尾的 FANUC G00 / G01 粗加工程序。
         </p>
 
         <div class="feature-list">
@@ -108,7 +108,7 @@ onMounted(async () => {
             <div class="feature-copy">
               <div class="feature-title">参数化刀路规划</div>
               <div class="feature-desc">
-                根据几何与切削参数自动分层、中点下切并向左右扩切，输出精确的 G00 / G01 指令。
+                根据几何与切削参数自动分层、中点下切并向左右扩切，支持槽底圆角 R1 / R2 的防过切余量边界，输出精确的 G00 / G01 指令。
               </div>
             </div>
           </div>
@@ -119,7 +119,7 @@ onMounted(async () => {
             <div class="feature-copy">
               <div class="feature-title">刀路仿真与代码联动</div>
               <div class="feature-desc">
-                播放或单步查看刀具轨迹，点击任意 G 代码行即可定位到对应刀步。
+                播放或单步查看刀具轨迹，点击走刀指令或程序头尾行即可定位到对应刀位。
               </div>
             </div>
           </div>
