@@ -199,6 +199,7 @@ onMounted(async () => {
               :params="params"
               :issues="issues"
               :calculating="calculating"
+              :generated="hasValidResult"
               :notice="notice"
               @update-field="handleUpdateField"
               @focus-field="activeField = $event"

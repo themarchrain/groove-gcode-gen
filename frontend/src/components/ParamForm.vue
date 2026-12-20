@@ -13,6 +13,7 @@ import {
 } from 'naive-ui'
 import { ConstructOutline } from '@vicons/ionicons5'
 import type { GrooveParams, NumericField, ParamField, ValidationIssue } from '../types/cam'
+import { buildDerivedSummary } from '../utils/derivedSummary.ts'
 import {
   formatNumberDisplay,
   normalizeNumberValue,
@@ -31,6 +32,7 @@ const props = defineProps<{
   params: GrooveParams
   issues: ValidationIssue[]
   calculating: boolean
+  generated: boolean
   notice?: string | null
 }>()
 
@@ -86,6 +88,12 @@ const errorIssues = computed(() =>
 const warningIssues = computed(() =>
   props.issues.filter((issue) => issue.level === 'warning'),
 )
+
+const hasIssues = computed(() =>
+  Boolean(errorIssues.value.length || warningIssues.value.length || props.notice),
+)
+
+const derivedItems = computed(() => buildDerivedSummary(props.params))
 
 const errorsByField = computed(() => {
   const map = new Map<string, string[]>()
@@ -332,43 +340,60 @@ const safeRetractFeedback = computed(() =>
     </NForm>
 
     <div class="form-footer">
-      <div
-        v-if="errorIssues.length || warningIssues.length || notice"
-        class="validation-stack"
-      >
-        <NAlert
-          v-if="errorIssues.length"
-          type="error"
-          :bordered="false"
-          title="参数校验未通过，旧 G 代码已清空"
-        >
-          <ul class="alert-list">
-            <li v-for="(issue, index) in errorIssues" :key="`${issue.code}-${index}`">
-              {{ issue.message }}
-            </li>
-          </ul>
-        </NAlert>
-        <NAlert
-          v-else-if="warningIssues.length"
-          type="warning"
-          :bordered="false"
-          title="工艺安全提示，请确认后继续"
-        >
-          <ul class="alert-list">
-            <li v-for="(issue, index) in warningIssues" :key="`${issue.code}-${index}`">
-              {{ issue.message }}
-            </li>
-          </ul>
-        </NAlert>
-        <NAlert
-          v-if="notice"
-          type="info"
-          :bordered="false"
-          :show-icon="false"
-          class="notice-alert"
-        >
-          {{ notice }}
-        </NAlert>
+      <div class="info-slot" :class="{ 'has-issues': hasIssues }">
+        <div v-if="hasIssues" class="validation-stack">
+          <NAlert
+            v-if="errorIssues.length"
+            type="error"
+            :bordered="false"
+            title="参数校验未通过，旧 G 代码已清空"
+          >
+            <ul class="alert-list">
+              <li v-for="(issue, index) in errorIssues" :key="`${issue.code}-${index}`">
+                {{ issue.message }}
+              </li>
+            </ul>
+          </NAlert>
+          <NAlert
+            v-else-if="warningIssues.length"
+            type="warning"
+            :bordered="false"
+            title="工艺安全提示，请确认后继续"
+          >
+            <ul class="alert-list">
+              <li v-for="(issue, index) in warningIssues" :key="`${issue.code}-${index}`">
+                {{ issue.message }}
+              </li>
+            </ul>
+          </NAlert>
+          <NAlert
+            v-if="notice"
+            type="info"
+            :bordered="false"
+            :show-icon="false"
+            class="notice-alert"
+          >
+            {{ notice }}
+          </NAlert>
+        </div>
+
+        <div v-else class="derived-card">
+          <div class="derived-head">
+            <span>派生尺寸快览</span>
+            <span class="derived-badge" :class="{ ok: generated }">
+              {{ generated ? '校验通过' : '待计算' }}
+            </span>
+          </div>
+          <div class="derived-grid">
+            <div v-for="item in derivedItems" :key="item.key" class="derived-item">
+              <span class="derived-label">
+                {{ item.label }}
+                <i v-if="item.formula">{{ item.formula }}</i>
+              </span>
+              <b class="derived-value">{{ item.value }}</b>
+            </div>
+          </div>
+        </div>
       </div>
 
       <NButton
@@ -492,13 +517,92 @@ const safeRetractFeedback = computed(() =>
   box-shadow: 0 -4px 10px rgba(15, 23, 42, 0.03);
 }
 
+.info-slot {
+  flex: 0 0 auto;
+  height: 114px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+
+.info-slot.has-issues {
+  height: auto;
+  min-height: 114px;
+  max-height: 146px;
+  overflow-y: auto;
+}
+
+.derived-card {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 8px 10px;
+  background: #f8fafc;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.derived-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  height: 18px;
+  margin-bottom: 6px;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.derived-badge {
+  padding: 0 6px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 16px;
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.derived-badge.ok {
+  color: var(--color-success);
+  background: #d1fae5;
+}
+
+.derived-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+}
+
+.derived-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  height: 24px;
+  color: #64748b;
+  font-size: 11px;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.derived-label i {
+  margin-left: 3px;
+  color: #94a3b8;
+  font-style: normal;
+}
+
+.derived-value {
+  color: #1e293b;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .validation-stack {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 146px;
-  margin-bottom: 8px;
-  overflow-y: auto;
 }
 
 .validation-stack :deep(.n-alert) {
