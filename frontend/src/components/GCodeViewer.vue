@@ -215,31 +215,31 @@ async function handleExport() {
 <template>
   <section class="gcode-viewer" aria-label="G 代码预览区">
     <header class="gcode-header">
-      <div class="gcode-title-group">
-        <div class="gcode-title">
-          <NIcon size="16"><DocumentTextOutline /></NIcon>
-          <span>G 代码</span>
-        </div>
-        <div v-if="canOperate && result" class="gcode-summary tabular-nums">
+      <div class="gcode-title">
+        <NIcon size="16"><DocumentTextOutline /></NIcon>
+        <span>G 代码</span>
+      </div>
+      <template v-if="canOperate && result">
+        <div class="gcode-summary tabular-nums">
           <span>共 {{ result.layerCount }} 层</span>
           <i>·</i>
           <span>{{ result.totalCuts }} 刀</span>
           <i>·</i>
           <span>{{ lines.length }} 行指令</span>
-          <NTag
-            v-if="result.truncated"
-            class="truncate-tag"
-            type="warning"
-            size="small"
-            :bordered="false"
-            round
-          >
-            已于第 {{ truncatedLayer }} 层截断
-          </NTag>
         </div>
-        <div v-else class="gcode-summary-empty">
-          {{ invalid ? '参数错误 · 旧 G 代码已清空' : '等待生成结果' }}
-        </div>
+        <NTag
+          v-if="result.truncated"
+          class="truncate-tag"
+          type="warning"
+          size="small"
+          :bordered="false"
+          round
+        >
+          已于第 {{ truncatedLayer }} 层截断
+        </NTag>
+      </template>
+      <div v-else class="gcode-summary-empty">
+        {{ invalid ? '参数错误 · 旧 G 代码已清空' : '等待生成结果' }}
       </div>
 
       <div class="gcode-actions">
@@ -302,19 +302,12 @@ async function handleExport() {
 .gcode-header {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
   padding: 7px 12px;
   background: #ffffff;
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.gcode-title-group {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
 }
 
 .gcode-title {
@@ -334,8 +327,10 @@ async function handleExport() {
 
 .gcode-summary {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 5px;
+  min-width: 0;
   overflow: hidden;
   color: #475569;
   font-size: 12px;
@@ -348,12 +343,15 @@ async function handleExport() {
 }
 
 .truncate-tag {
+  flex: 0 0 auto;
   margin-left: 4px;
   font-family: var(--font-sans);
   font-size: 11px;
 }
 
 .gcode-summary-empty {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: #94a3b8;
   font-size: 12px;
@@ -366,6 +364,7 @@ async function handleExport() {
   flex: 0 0 auto;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
 .gcode-body {
