@@ -3,116 +3,14 @@ import { computed } from 'vue'
 import { NIcon } from 'naive-ui'
 import { CubeOutline } from '@vicons/ionicons5'
 import type { GrooveParams } from '../types/cam'
+import { buildGrooveDiagram } from '../utils/grooveDiagram.ts'
 
 const props = defineProps<{
   params: GrooveParams
   activeField: string | null
 }>()
 
-const FALLBACK = {
-  dMajor: 50.5,
-  dMinor: 27,
-  l1: 3.2,
-  n1: 6,
-  n2: 68,
-  l2: 70.8,
-  w: 4,
-}
-
-function readNumber(value: string, fallback: number): number {
-  if (value.trim() === '') {
-    return fallback
-  }
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : fallback
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max)
-}
-
-const geom = computed(() => {
-  const D = Math.max(readNumber(props.params.dMajor, FALLBACK.dMajor), 1)
-  const dRaw = readNumber(props.params.dMinor, FALLBACK.dMinor)
-  const d = clamp(dRaw, Math.min(0.5, D * 0.1), D * 0.94)
-  const l1 = clamp(readNumber(props.params.l1, FALLBACK.l1), 0, 300)
-  const n1 = clamp(readNumber(props.params.n1, FALLBACK.n1), l1 + 0.4, 340)
-  const n2 = clamp(readNumber(props.params.n2, FALLBACK.n2), n1 + 0.4, 360)
-  const l2 = clamp(readNumber(props.params.l2, FALLBACK.l2), n2 + 0.4, 380)
-  const w = Math.max(readNumber(props.params.w, FALLBACK.w), 0.5)
-
-  const xF = 300
-  const outerTop = 38
-  const outerBottom = 108
-  const centerY = 73
-  const outerR = 35
-  const innerR = outerR * clamp(d / D, 0.24, 0.88)
-  const innerTop = centerY - innerR
-  const innerBottom = centerY + innerR
-  const scale = clamp(175 / Math.max(l2, 1), 0.35, 2.4)
-
-  const xA = xF - l1 * scale
-  const xB = xF - l2 * scale
-  const xC = xF - n1 * scale
-  const xD = xF - n2 * scale
-  const outerLeftX = 76
-  const toolW = clamp(w * scale, 12, 30)
-  const toolLeft = Math.min(xF + 8, 342 - toolW)
-
-  const profilePath = [
-    `M ${outerLeftX} ${outerTop}`,
-    `L ${xB} ${outerTop}`,
-    `L ${xD} ${innerTop}`,
-    `L ${xC} ${innerTop}`,
-    `L ${xA} ${outerTop}`,
-    `L ${xF} ${outerTop}`,
-    `L ${xF} ${outerBottom}`,
-    `L ${xA} ${outerBottom}`,
-    `L ${xC} ${innerBottom}`,
-    `L ${xD} ${innerBottom}`,
-    `L ${xB} ${outerBottom}`,
-    `L ${outerLeftX} ${outerBottom}`,
-  ].join(' ')
-
-  return {
-    xF,
-    outerTop,
-    outerBottom,
-    centerY,
-    outerR,
-    innerTop,
-    innerBottom,
-    outerLeftX,
-    xA,
-    xB,
-    xC,
-    xD,
-    xDimD: (xC + xD) / 2,
-    toolLeft,
-    toolW,
-    profilePath,
-  }
-})
-
-const axialDims = computed(() => {
-  const g = geom.value
-  return [
-    { field: 'n1', label: 'N1', x: g.xC, y: 11, featureY: g.innerTop, corner: 'c' },
-    { field: 'l1', label: 'L1', x: g.xA, y: 23, featureY: g.outerTop, corner: 'a' },
-    { field: 'n2', label: 'N2', x: g.xD, y: 121, featureY: g.innerBottom, corner: 'd' },
-    { field: 'l2', label: 'L2', x: g.xB, y: 135, featureY: g.outerBottom, corner: 'b' },
-  ]
-})
-
-const corners = computed(() => {
-  const g = geom.value
-  return [
-    { field: 'l1', name: 'a', x: g.xA, y: g.outerTop, labelX: g.xA + 4, labelY: g.outerTop - 4, anchor: 'start' },
-    { field: 'l2', name: 'b', x: g.xB, y: g.outerTop, labelX: g.xB - 4, labelY: g.outerTop - 4, anchor: 'end' },
-    { field: 'n1', name: 'c', x: g.xC, y: g.innerTop, labelX: g.xC + 4, labelY: g.innerTop + 12, anchor: 'start' },
-    { field: 'n2', name: 'd', x: g.xD, y: g.innerTop, labelX: g.xD - 4, labelY: g.innerTop + 12, anchor: 'end' },
-  ]
-})
+const layout = computed(() => buildGrooveDiagram(props.params))
 
 function isActive(field: string): boolean {
   return props.activeField === field
@@ -130,95 +28,167 @@ function isActive(field: string): boolean {
     </div>
     <svg
       class="groove-diagram"
-      viewBox="0 0 360 146"
+      :viewBox="layout.viewBox"
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="外圆倒梯形细腰槽剖面与切槽刀宽度示意图"
     >
       <!-- 中心线与坐标基准端面 -->
-      <line :x1="44" :y1="geom.centerY" x2="334" :y2="geom.centerY" class="center-line" />
-
-      <!-- 零件剖面轮廓 -->
-      <path :d="geom.profilePath" class="part-profile" />
-      <line :x1="geom.xF" :y1="geom.outerTop" :x2="geom.xF" :y2="geom.outerBottom" class="face-line" />
+      <line
+        :x1="layout.centerLine.x1"
+        :y1="layout.centerY"
+        :x2="layout.centerLine.x2"
+        :y2="layout.centerY"
+        class="center-line"
+      />
+      <path :d="layout.profilePath" class="part-profile" />
+      <line
+        :x1="layout.faceX"
+        :y1="layout.faceTop"
+        :x2="layout.faceX"
+        :y2="layout.faceBottom"
+        class="face-line"
+      />
 
       <!-- 大径 D 标注 -->
       <g :class="['dim-group', { active: isActive('dMajor') }]">
-        <line :x1="28" :y1="geom.outerTop" :x2="28" :y2="geom.outerBottom" class="dim-line" />
-        <line :x1="24" :y1="geom.outerTop" :x2="32" :y2="geom.outerTop" class="dim-tick" />
-        <line :x1="24" :y1="geom.outerBottom" :x2="32" :y2="geom.outerBottom" class="dim-tick" />
-        <line :x1="28" :y1="geom.outerTop" :x2="geom.outerLeftX" :y2="geom.outerTop" class="ext-line" />
-        <line :x1="28" :y1="geom.outerBottom" :x2="geom.outerLeftX" :y2="geom.outerBottom" class="ext-line" />
-        <text x="21" :y="geom.centerY + 3" text-anchor="end" class="dim-text">D</text>
+        <line
+          :x1="layout.dMajorDim.x"
+          :y1="layout.dMajorDim.top"
+          :x2="layout.dMajorDim.x"
+          :y2="layout.dMajorDim.bottom"
+          class="dim-line"
+        />
+        <line
+          :x1="layout.dMajorDim.x - layout.dMajorDim.tickHalf"
+          :y1="layout.dMajorDim.top"
+          :x2="layout.dMajorDim.x + layout.dMajorDim.tickHalf"
+          :y2="layout.dMajorDim.top"
+          class="dim-tick"
+        />
+        <line
+          :x1="layout.dMajorDim.x - layout.dMajorDim.tickHalf"
+          :y1="layout.dMajorDim.bottom"
+          :x2="layout.dMajorDim.x + layout.dMajorDim.tickHalf"
+          :y2="layout.dMajorDim.bottom"
+          class="dim-tick"
+        />
+        <line
+          :x1="layout.dMajorDim.x"
+          :y1="layout.dMajorDim.top"
+          :x2="layout.outerLeftX"
+          :y2="layout.dMajorDim.top"
+          class="ext-line"
+        />
+        <line
+          :x1="layout.dMajorDim.x"
+          :y1="layout.dMajorDim.bottom"
+          :x2="layout.outerLeftX"
+          :y2="layout.dMajorDim.bottom"
+          class="ext-line"
+        />
       </g>
 
-      <!-- 槽底小径 d 标注 -->
+      <!-- 槽底小径 d 标注，尺寸线在文字处断开 -->
       <g :class="['dim-group', { active: isActive('dMinor') }]">
-        <line :x1="geom.xDimD" :y1="geom.innerTop" :x2="geom.xDimD" :y2="geom.innerBottom" class="dim-line" />
-        <line :x1="geom.xDimD - 4" :y1="geom.innerTop" :x2="geom.xDimD + 4" :y2="geom.innerTop" class="dim-tick" />
-        <line :x1="geom.xDimD - 4" :y1="geom.innerBottom" :x2="geom.xDimD + 4" :y2="geom.innerBottom" class="dim-tick" />
-        <text :x="geom.xDimD + 6" :y="geom.centerY + 3" class="dim-text">d</text>
+        <line
+          :x1="layout.dMinorDim.x"
+          :y1="layout.innerTop"
+          :x2="layout.dMinorDim.x"
+          :y2="layout.dMinorDim.lineTop"
+          class="dim-line"
+        />
+        <line
+          :x1="layout.dMinorDim.x"
+          :y1="layout.dMinorDim.lineBottom"
+          :x2="layout.dMinorDim.x"
+          :y2="layout.innerBottom"
+          class="dim-line"
+        />
+        <line
+          :x1="layout.dMinorDim.x - layout.dMinorDim.tickHalf"
+          :y1="layout.innerTop"
+          :x2="layout.dMinorDim.x + layout.dMinorDim.tickHalf"
+          :y2="layout.innerTop"
+          class="dim-tick"
+        />
+        <line
+          :x1="layout.dMinorDim.x - layout.dMinorDim.tickHalf"
+          :y1="layout.innerBottom"
+          :x2="layout.dMinorDim.x + layout.dMinorDim.tickHalf"
+          :y2="layout.innerBottom"
+          class="dim-tick"
+        />
       </g>
 
       <!-- 端面轴向延伸参考线 -->
-      <line :x1="geom.xF" y1="8" :x2="geom.xF" :y2="geom.outerTop" class="ext-line" />
-      <line :x1="geom.xF" :y1="geom.outerBottom" :x2="geom.xF" y2="138" class="ext-line" />
+      <line :x1="layout.faceX" :y1="layout.faceExtTop" :x2="layout.faceX" :y2="layout.faceTop" class="ext-line" />
+      <line :x1="layout.faceX" :y1="layout.faceBottom" :x2="layout.faceX" :y2="layout.faceExtBottom" class="ext-line" />
 
-      <!-- 轴向尺寸标注：L1 / N1 / N2 / L2 -->
+      <!-- 轴向尺寸标注线：L1 / N1 / N2 / L2 -->
       <g
-        v-for="dim in axialDims"
+        v-for="dim in layout.axialDims"
         :key="dim.field"
         :class="['dim-group', { active: isActive(dim.field) }]"
       >
         <line :x1="dim.x" :y1="dim.featureY" :x2="dim.x" :y2="dim.y" class="ext-line" />
-        <line :x1="geom.xF" :y1="dim.y" :x2="dim.x" :y2="dim.y" class="dim-line" />
-        <line :x1="geom.xF" :y1="dim.y - 2.5" :x2="geom.xF" :y2="dim.y + 2.5" class="dim-tick" />
-        <line :x1="dim.x" :y1="dim.y - 2.5" :x2="dim.x" :y2="dim.y + 2.5" class="dim-tick" />
-        <text :x="(geom.xF + dim.x) / 2" :y="dim.y - 3" text-anchor="middle" class="dim-text">
-          {{ dim.label }}
-        </text>
+        <line :x1="layout.faceX" :y1="dim.y" :x2="dim.x" :y2="dim.y" class="dim-line" />
+        <line :x1="layout.faceX" :y1="dim.y - 4" :x2="layout.faceX" :y2="dim.y + 4" class="dim-tick" />
+        <line :x1="dim.x" :y1="dim.y - 4" :x2="dim.x" :y2="dim.y + 4" class="dim-tick" />
       </g>
 
       <!-- a / b / c / d 四个拐点 -->
       <g
-        v-for="corner in corners"
-        :key="corner.name"
+        v-for="corner in layout.corners"
+        :key="corner.field"
         :class="['corner-group', { active: isActive(corner.field) }]"
       >
         <circle :cx="corner.x" :cy="corner.y" r="2.2" class="corner-dot" />
-        <text
-          :x="corner.labelX"
-          :y="corner.labelY"
-          :text-anchor="corner.anchor"
-          class="corner-text"
-        >
-          {{ corner.name }}
-        </text>
       </g>
 
-      <!-- 坐标系原点 O 与右端面 F -->
-      <circle :cx="geom.xF" :cy="geom.centerY" r="2.8" class="origin-dot" />
-      <text :x="geom.xF + 7" :y="geom.centerY - 5" class="ref-label">F</text>
-      <text :x="geom.xF + 7" :y="geom.centerY + 10" class="ref-label">O</text>
+      <!-- 坐标系原点 O -->
+      <circle :cx="layout.faceX" :cy="layout.centerY" r="2.8" class="origin-dot" />
 
-      <!-- 右端上方待命切槽刀与刀宽 W -->
+      <!-- 右端上方待命切槽刀 -->
       <g :class="['tool-group', { active: isActive('w') }]">
         <rect
-          :x="geom.toolLeft"
-          y="10"
-          :width="geom.toolW"
-          height="22"
+          :x="layout.tool.x"
+          :y="layout.tool.y"
+          :width="layout.tool.width"
+          :height="layout.tool.height"
           rx="1.5"
           class="tool-body"
         />
-        <line :x1="geom.toolLeft" y1="8" :x2="geom.toolLeft" y2="34" class="tool-edge" />
-        <text
-          :x="geom.toolLeft + geom.toolW / 2"
-          y="24"
-          text-anchor="middle"
-          class="tool-label"
-        >
-          W
+        <line
+          :x1="layout.tool.x"
+          :y1="layout.tool.y - 3"
+          :x2="layout.tool.x"
+          :y2="layout.tool.y + layout.tool.height + 3"
+          class="tool-edge"
+        />
+      </g>
+
+      <!-- 文字标注层：最后绘制，描边遮住穿过的线；仅激活态加底衬 -->
+      <g
+        v-for="label in layout.labels"
+        :key="label.key"
+        :class="[
+          'label-group',
+          label.kind,
+          { active: label.field && isActive(label.field), 'on-part': label.onPart },
+        ]"
+      >
+        <rect
+          v-if="label.field && isActive(label.field)"
+          :x="label.x1"
+          :y="label.y1"
+          :width="label.x2 - label.x1"
+          :height="label.y2 - label.y1"
+          rx="3"
+          class="label-pill"
+        />
+        <text :x="label.x" :y="label.y" :text-anchor="label.anchor" :font-size="label.fontSize">
+          {{ label.text }}
         </text>
       </g>
     </svg>
@@ -227,13 +197,17 @@ function isActive(field: string): boolean {
 
 <style scoped>
 .diagram-panel {
+  --diagram-bg: #f8fafc;
+  --diagram-part: #eef1f5;
+  --diagram-active-bg: #dbeafe;
+
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
-  background: #f8fafc;
+  background: var(--diagram-bg);
 }
 
 .diagram-bar {
@@ -289,7 +263,7 @@ function isActive(field: string): boolean {
 }
 
 .part-profile {
-  fill: rgba(148, 163, 184, 0.1);
+  fill: var(--diagram-part);
   stroke: #334155;
   stroke-width: 1.5;
   stroke-linejoin: round;
@@ -320,13 +294,6 @@ function isActive(field: string): boolean {
   vector-effect: non-scaling-stroke;
 }
 
-.dim-text {
-  fill: #475569;
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 600;
-}
-
 .dim-group.active .dim-line,
 .dim-group.active .dim-tick {
   stroke: #2563eb;
@@ -338,8 +305,49 @@ function isActive(field: string): boolean {
   stroke-width: 1;
 }
 
-.dim-group.active .dim-text {
+.label-group text {
+  font-family: var(--font-sans);
+  paint-order: stroke fill;
+  stroke: var(--diagram-bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.label-group.on-part text {
+  stroke: var(--diagram-part);
+}
+
+.label-group.active text {
+  stroke: var(--diagram-active-bg);
+}
+
+.label-pill {
+  fill: var(--diagram-active-bg);
+}
+
+.dim text {
+  fill: #475569;
+  font-weight: 600;
+}
+
+.dim.active text {
   fill: #2563eb;
+  font-weight: 700;
+}
+
+.corner text {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  fill: #334155;
+}
+
+.corner.active text {
+  fill: #2563eb;
+}
+
+.ref text {
+  fill: #475569;
   font-weight: 700;
 }
 
@@ -350,21 +358,9 @@ function isActive(field: string): boolean {
   vector-effect: non-scaling-stroke;
 }
 
-.corner-text {
-  fill: #334155;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 9px;
-  font-style: italic;
-  font-weight: 700;
-}
-
 .corner-group.active .corner-dot {
   fill: #2563eb;
   stroke: #2563eb;
-}
-
-.corner-group.active .corner-text {
-  fill: #2563eb;
 }
 
 .origin-dot {
@@ -372,13 +368,6 @@ function isActive(field: string): boolean {
   stroke: #ffffff;
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
-}
-
-.ref-label {
-  fill: #475569;
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 700;
 }
 
 .tool-body {
@@ -396,20 +385,9 @@ function isActive(field: string): boolean {
   vector-effect: non-scaling-stroke;
 }
 
-.tool-label {
-  fill: #0369a1;
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 700;
-}
-
 .tool-group.active .tool-body {
   fill: rgba(37, 99, 235, 0.16);
   stroke: #2563eb;
   stroke-width: 1.5;
-}
-
-.tool-group.active .tool-label {
-  fill: #2563eb;
 }
 </style>
