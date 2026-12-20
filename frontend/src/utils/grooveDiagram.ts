@@ -24,6 +24,11 @@ export interface AxialDim {
   featureY: number
 }
 
+export interface FilletArc {
+  field: 'r1' | 'r2'
+  path: string
+}
+
 export interface GrooveDiagramLayout {
   viewBox: string
   profilePath: string
@@ -41,6 +46,7 @@ export interface GrooveDiagramLayout {
   dMinorDim: { x: number; tickHalf: number; lineTop: number; lineBottom: number }
   axialDims: AxialDim[]
   corners: { field: string; x: number; y: number }[]
+  filletArcs: FilletArc[]
   tool: { x: number; y: number; width: number; height: number }
   labels: DiagramLabel[]
 }
@@ -49,6 +55,34 @@ interface LabelCandidate {
   label: DiagramLabel
   allowed: boolean
   raise?: (top: number) => LabelCandidate
+}
+
+// 标注的一个候选位置：left 为首选盒左缘，与已有标注重叠时在 [leftMin, leftMax] 内沿 slide 方向让开
+interface LabelSlot {
+  anchor: DiagramLabel['anchor']
+  left: number
+  leftMin: number
+  leftMax: number
+  y: number
+  band: [number, number]
+  notch: 'upper' | 'lower' | null
+  slide: -1 | 0 | 1
+}
+
+interface NotchGeometry {
+  innerTop: number
+  innerBottom: number
+  notchHeight: number
+  xA: number
+  xB: number
+  xC: number
+  xD: number
+}
+
+interface ScreenFillet {
+  radius: number
+  wall: { x: number; y: number }
+  bottom: { x: number; y: number }
 }
 
 const FALLBACK = { d1: 50.5, d2: 27, l1: 3.2, l3: 6, l4: 68, l2: 70.8, w: 4 }
@@ -68,7 +102,8 @@ const FACE_EXT_BOTTOM = 226
 const GROOVE_SPAN_MAX = FACE_X - OUTER_LEFT_X - 44
 const SCALE_MIN = 0.35
 const SCALE_MAX = 4
-const AXIAL_ROW = { l3: 22, l1: 42, l4: 198, l2: 218 }
+// 较短的尺寸靠内一排：L3 / L4 在零件上方，L1 / L2 在零件下方
+const AXIAL_ROW = { l4: 22, l3: 42, l1: 198, l2: 218 }
 const D_DIM_X = 90
 const TICK_HALF = 6
 const TOOL_OFFSET_X = 16
@@ -81,6 +116,8 @@ const REF_OFFSET_X = 18
 const TEXT_LIFT = 6
 const CORE_ROWS = [15, 32]
 const MOUTH_ROWS = [-6, -20]
+const FILLET_TANGENT_MIN = 3
+const FILLET_TANGENT_MAX = 14
 const LABEL_GAP = 2
 const LABEL_PAD_X = 2
 const LABEL_PAD_Y = 1.5
@@ -97,6 +134,7 @@ const CHAR_WIDTH_RATIO: Record<string, number> = {
   M: 1.07,
   N: 0.88,
   O: 0.85,
+  R: 0.8,
   W: 1.12,
   a: 0.69,
   b: 0.68,
@@ -190,11 +228,12 @@ function faceAlignedX(centerX: number, width: number): number {
   return Math.min(centerX + width / 2, FACE_X - 5) - width / 2
 }
 
+// 成对择优放置两个拐点字母：找到互不重叠且避开其他标注的一组时返回 true，否则退回各自的首选位置
 function placePair(
   first: LabelCandidate[],
   second: LabelCandidate[],
   obstacles: DiagramLabel[],
-): DiagramLabel[] {
+): [DiagramLabel, DiagramLabel, boolean] {
   const fits = (candidate: LabelCandidate) =>
     candidate.allowed && obstacles.every((obstacle) => !labelsOverlap(obstacle, candidate.label))
   for (const left of first) {
@@ -203,7 +242,7 @@ function placePair(
         continue
       }
       if (!labelsOverlap(left.label, right.label)) {
-        return [left.label, right.label]
+        return [left.label, right.label, true]
       }
       // 两个字母横向冲突时，把其中一个竖直抬到另一个上方
       for (const [upper, lower] of [
@@ -212,15 +251,141 @@ function placePair(
       ]) {
         const raised = upper.raise?.(lower.label.y1 - (upper.label.y2 - upper.label.y1) - LABEL_GAP)
         if (raised && fits(raised) && !labelsOverlap(raised.label, lower.label)) {
-          return upper === left ? [raised.label, right.label] : [left.label, raised.label]
+          return upper === left ? [raised.label, right.label, true] : [left.label, raised.label, true]
         }
       }
     }
   }
-  return [first[0].label, second[0].label]
+  return [first[0].label, second[0].label, false]
 }
 
-export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
+// 圆角在示意图上的屏幕几何：沿槽底与斜壁各取切线长 tangent，得到与两边相切的圆弧
+function screenFillet(corner: { x: number; y: number }, mouth: { x: number; y: number }, side: 1 | -1, tangent: number): ScreenFillet {
+  const deltaX = mouth.x - corner.x
+  const deltaY = mouth.y - corner.y
+  const length = Math.hypot(deltaX, deltaY)
+  const ux = deltaX / length
+  const uy = deltaY / length
+  // side 为 1 表示右侧底角（槽底切点在理论顶点左侧）
+  return {
+    radius: (tangent * (1 + side * ux)) / Math.abs(uy),
+    wall: { x: corner.x + tangent * ux, y: corner.y + tangent * uy },
+    bottom: { x: corner.x - side * tangent, y: corner.y },
+  }
+}
+
+// 槽内标注避开两侧斜壁所需的抬升 / 下沉量；斜壁竖直且被标注压到时放不下，返回 null
+function notchLift(
+  box: Pick<DiagramLabel, 'x1' | 'x2' | 'y1' | 'y2'>,
+  notch: 'upper' | 'lower',
+  groove: NotchGeometry,
+): number | null {
+  const { innerTop, innerBottom, notchHeight, xA, xB, xC, xD } = groove
+  // 盒子靠槽底的一边离槽底线的距离，斜壁在这个距离上的横向位置
+  const depth = notch === 'upper' ? innerTop - box.y2 : box.y1 - innerBottom
+  const wallX = (cornerX: number, mouthX: number) => cornerX + (depth * (mouthX - cornerX)) / notchHeight
+  let lift = 0
+  if (box.x1 < wallX(xD, xB)) {
+    if (xD === xB) {
+      return null
+    }
+    lift = Math.max(lift, ((wallX(xD, xB) - box.x1) * notchHeight) / (xD - xB))
+  }
+  if (box.x2 > wallX(xC, xA)) {
+    if (xC === xA) {
+      return null
+    }
+    lift = Math.max(lift, ((box.x2 - wallX(xC, xA)) * notchHeight) / (xA - xC))
+  }
+  return lift
+}
+
+// 依次尝试各个候选位置：与已有标注重叠时在允许范围内让开，全部放不下返回 null
+function placeInSlots(
+  make: (anchor: DiagramLabel['anchor'], x: number, y: number) => DiagramLabel,
+  slots: LabelSlot[],
+  groove: NotchGeometry,
+  obstacles: DiagramLabel[],
+): DiagramLabel | null {
+  for (const slot of slots) {
+    const anchorX = (left: number, width: number) =>
+      slot.anchor === 'start' ? left + LABEL_PAD_X : slot.anchor === 'end' ? left + width - LABEL_PAD_X : left + width / 2
+    const settle = (left: number): DiagramLabel | null => {
+      const probe = make(slot.anchor, 0, slot.y)
+      const width = probe.x2 - probe.x1
+      let { y } = slot
+      if (slot.notch) {
+        const lift = notchLift(make(slot.anchor, anchorX(left, width), y), slot.notch, groove)
+        if (lift === null) {
+          return null
+        }
+        y += (slot.notch === 'upper' ? -1 : 1) * (lift > 0 ? lift + LABEL_GAP : 0)
+      }
+      const label = make(slot.anchor, anchorX(left, width), y)
+      return label.y1 >= slot.band[0] && label.y2 <= slot.band[1] ? label : null
+    }
+    let left = clamp(slot.left, slot.leftMin, slot.leftMax)
+    const visited = new Set<number>()
+    for (let attempt = 0; attempt <= obstacles.length * 2; attempt++) {
+      const key = Math.round(left * 100)
+      if (visited.has(key)) {
+        break
+      }
+      visited.add(key)
+      const label = settle(left)
+      if (!label) {
+        break
+      }
+      const hits = obstacles.filter((obstacle) => labelsOverlap(label, obstacle))
+      if (hits.length === 0) {
+        return label
+      }
+      const width = label.x2 - label.x1
+      // 让到冲突标注的左侧（盒右缘贴着最靠左的 x1）或右侧（盒左缘贴着最靠右的 x2）
+      const options: number[] = []
+      if (slot.slide <= 0) {
+        options.push(Math.min(...hits.map((hit) => hit.x1)) - LABEL_GAP - width)
+      }
+      if (slot.slide >= 0) {
+        options.push(Math.max(...hits.map((hit) => hit.x2)) + LABEL_GAP)
+      }
+      const valid = options.filter(
+        (value) => value >= slot.leftMin && value <= slot.leftMax && !visited.has(Math.round(value * 100)),
+      )
+      if (valid.length === 0) {
+        break
+      }
+      valid.sort((a, b) => Math.abs(a - left) - Math.abs(b - left))
+      left = valid[0]
+    }
+  }
+  return null
+}
+
+// 槽内与芯部都放不下拐点字母时，把 b / d / c / a 按拐点自左向右的顺序并排放到槽口上方一行
+function fanOutMouthCorners(xA: number, xB: number, xC: number, xD: number): DiagramLabel[] {
+  const order = [
+    { name: 'b', field: 'l2', x: xB - CORNER_OFFSET },
+    { name: 'd', field: 'l4', x: xD - CORNER_OFFSET / 2 },
+    { name: 'c', field: 'l3', x: xC + CORNER_OFFSET / 2 },
+    { name: 'a', field: 'l1', x: xA + CORNER_OFFSET },
+  ]
+  const row = OUTER_TOP + MOUTH_ROWS[0]
+  const widths = order.map((item) => {
+    const box = cornerLabel(item.name, item.field, item.x, row, 'middle', false)
+    return box.x2 - box.x1
+  })
+  const total = widths.reduce((sum, width) => sum + width, 0) + LABEL_GAP * (order.length - 1)
+  let left = clamp((order[0].x + order[order.length - 1].x) / 2 - total / 2, LABEL_PAD_X, FACE_X - 5 - total)
+  return order.map((item, index) => {
+    const label = cornerLabel(item.name, item.field, left + widths[index] / 2, row, 'middle', false)
+    left += widths[index] + LABEL_GAP
+    return label
+  })
+}
+
+// activeField 为正在聚焦或悬停的输入框：半径为 0 时 R 标注只在此时出现，给联动高亮一个落点
+export function buildGrooveDiagram(params: GrooveParams, activeField: string | null = null): GrooveDiagramLayout {
   const d1 = Math.max(readNumber(params.d1, FALLBACK.d1), 1)
   const d2 = clamp(readNumber(params.d2, FALLBACK.d2), Math.min(0.5, d1 * 0.1), d1 * 0.94)
   const l1 = clamp(readNumber(params.l1, FALLBACK.l1), 0, 300)
@@ -228,10 +393,13 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
   const l4 = clamp(readNumber(params.l4, FALLBACK.l4), l3 + 0.4, 360)
   const l2 = clamp(readNumber(params.l2, FALLBACK.l2), l4 + 0.4, 380)
   const w = Math.max(readNumber(params.w, FALLBACK.w), 0.5)
+  const r1 = Math.max(readNumber(params.r1, 0), 0)
+  const r2 = Math.max(readNumber(params.r2, 0), 0)
 
   const innerR = OUTER_R * clamp(d2 / d1, 0.24, 0.88)
   const innerTop = CENTER_Y - innerR
   const innerBottom = CENTER_Y + innerR
+  const notchHeight = innerTop - OUTER_TOP
   const scale = clamp(GROOVE_SPAN_MAX / Math.max(l2, 1), SCALE_MIN, SCALE_MAX)
   const xA = FACE_X - l1 * scale
   const xB = FACE_X - l2 * scale
@@ -244,25 +412,72 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
     height: TOOL_HEIGHT,
   }
 
+  // 圆角的屏幕切线长随半径与 Z 向比例变化，并限制在半个槽底与斜壁长度之内，两侧圆弧不会相遇或越过槽口
+  const screenTangent = (radius: number, mouthX: number, cornerX: number) =>
+    radius > 0
+      ? Math.min(
+          clamp(radius * scale, FILLET_TANGENT_MIN, FILLET_TANGENT_MAX),
+          (xC - xD) / 2,
+          Math.hypot(mouthX - cornerX, notchHeight) * 0.9,
+        )
+      : 0
+  const tangentRight = screenTangent(r1, xA, xC)
+  const tangentLeft = screenTangent(r2, xB, xD)
+  const px = (value: number) => Math.round(value * 100) / 100
+  const arcTo = (fillet: ScreenFillet, sweep: 0 | 1, to: 'wall' | 'bottom') => {
+    const point = to === 'wall' ? fillet.wall : fillet.bottom
+    return `A ${px(fillet.radius)} ${px(fillet.radius)} 0 0 ${sweep} ${px(point.x)} ${px(point.y)}`
+  }
+  // 沿斜壁下行进入圆角（斜壁切点 → 圆弧 → 槽底切点）与沿槽底离开圆角；未倒圆时直接连到理论顶点
+  const intoFillet = (corner: { x: number; y: number }, fillet: ScreenFillet | null, sweep: 0 | 1): string[] =>
+    fillet
+      ? [`L ${px(fillet.wall.x)} ${px(fillet.wall.y)}`, arcTo(fillet, sweep, 'bottom')]
+      : [`L ${corner.x} ${corner.y}`]
+  const outOfFillet = (corner: { x: number; y: number }, fillet: ScreenFillet | null, sweep: 0 | 1): string[] =>
+    fillet
+      ? [`L ${px(fillet.bottom.x)} ${px(fillet.bottom.y)}`, arcTo(fillet, sweep, 'wall')]
+      : [`L ${corner.x} ${corner.y}`]
+  const filletAt = (corner: { x: number; y: number }, mouth: { x: number; y: number }, side: 1 | -1, tangent: number) =>
+    tangent > 0 ? screenFillet(corner, mouth, side, tangent) : null
+  const vertexRight = { x: xC, y: innerTop }
+  const vertexLeft = { x: xD, y: innerTop }
+  const lowerRight = { x: xC, y: innerBottom }
+  const lowerLeft = { x: xD, y: innerBottom }
+  const upperRightFillet = filletAt(vertexRight, { x: xA, y: OUTER_TOP }, 1, tangentRight)
+  const upperLeftFillet = filletAt(vertexLeft, { x: xB, y: OUTER_TOP }, -1, tangentLeft)
+  const lowerRightFillet = filletAt(lowerRight, { x: xA, y: OUTER_BOTTOM }, 1, tangentRight)
+  const lowerLeftFillet = filletAt(lowerLeft, { x: xB, y: OUTER_BOTTOM }, -1, tangentLeft)
+
   const profilePath = [
     `M ${OUTER_LEFT_X} ${OUTER_TOP}`,
     `L ${xB} ${OUTER_TOP}`,
-    `L ${xD} ${innerTop}`,
-    `L ${xC} ${innerTop}`,
+    ...intoFillet(vertexLeft, upperLeftFillet, 1),
+    ...outOfFillet(vertexRight, upperRightFillet, 1),
     `L ${xA} ${OUTER_TOP}`,
     `L ${FACE_X} ${OUTER_TOP}`,
     `L ${FACE_X} ${OUTER_BOTTOM}`,
     `L ${xA} ${OUTER_BOTTOM}`,
-    `L ${xC} ${innerBottom}`,
-    `L ${xD} ${innerBottom}`,
+    ...intoFillet(lowerRight, lowerRightFillet, 0),
+    ...outOfFillet(lowerLeft, lowerLeftFillet, 0),
     `L ${xB} ${OUTER_BOTTOM}`,
     `L ${OUTER_LEFT_X} ${OUTER_BOTTOM}`,
   ].join(' ')
 
+  // 供联动高亮单独描出的圆弧：上下剖面各一段
+  const highlightArc = (fillet: ScreenFillet, sweep: 0 | 1) =>
+    `M ${px(fillet.wall.x)} ${px(fillet.wall.y)} ${arcTo(fillet, sweep, 'bottom')}`
+  const filletArcs: FilletArc[] = []
+  if (upperRightFillet && lowerRightFillet) {
+    filletArcs.push({ field: 'r1', path: `${highlightArc(upperRightFillet, 1)} ${highlightArc(lowerRightFillet, 0)}` })
+  }
+  if (upperLeftFillet && lowerLeftFillet) {
+    filletArcs.push({ field: 'r2', path: `${highlightArc(upperLeftFillet, 1)} ${highlightArc(lowerLeftFillet, 0)}` })
+  }
+
   const axialDims: AxialDim[] = [
     { field: 'l3', x: xC, y: AXIAL_ROW.l3, featureY: innerTop },
-    { field: 'l1', x: xA, y: AXIAL_ROW.l1, featureY: OUTER_TOP },
-    { field: 'l4', x: xD, y: AXIAL_ROW.l4, featureY: innerBottom },
+    { field: 'l4', x: xD, y: AXIAL_ROW.l4, featureY: innerTop },
+    { field: 'l1', x: xA, y: AXIAL_ROW.l1, featureY: OUTER_BOTTOM },
     { field: 'l2', x: xB, y: AXIAL_ROW.l2, featureY: OUTER_BOTTOM },
   ]
 
@@ -328,7 +543,6 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
   const fixedLabels = [dMajorLabel, dMinorLabel, ...axialLabels, toolLabel, ...refLabels]
 
   // 拐点字母按候选位置成对择优：均不与其他标注重叠时取靠前的一组
-  const notchHeight = innerTop - OUTER_TOP
   const inCore = (label: DiagramLabel) => label.y1 >= innerTop + LABEL_GAP && label.y2 <= innerBottom - LABEL_GAP
   const inNotch = (label: DiagramLabel) => label.y1 >= OUTER_TOP - LABEL_GAP && label.y2 <= innerTop - LABEL_GAP
   const abovePart = (label: DiagramLabel) => label.y2 <= OUTER_TOP - LABEL_GAP
@@ -362,13 +576,13 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
   const mouthPair = (name: string, field: string, x: number, anchor: DiagramLabel['anchor']): LabelCandidate[] =>
     MOUTH_ROWS.map((offset) => mouthCandidate(name, field, x, anchor, OUTER_TOP + offset))
 
-  const [cornerA, cornerB] = placePair(
+  const [cornerA, cornerB, mouthFits] = placePair(
     mouthPair('a', 'l1', xA + CORNER_OFFSET, 'start'),
     mouthPair('b', 'l2', xB - CORNER_OFFSET, 'end'),
     fixedLabels,
   )
 
-  const [cornerC, cornerD] = placePair(
+  const [cornerC, cornerD, bottomFits] = placePair(
     [
       coreCandidate('c', 'l3', xC + CORNER_OFFSET, innerTop + CORE_ROWS[0], 'start'),
       coreCandidate('c', 'l3', xC - CORNER_OFFSET, innerTop + CORE_ROWS[0], 'end'),
@@ -384,7 +598,81 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
     [...fixedLabels, cornerA, cornerB],
   )
 
-  const labels = [dMajorLabel, dMinorLabel, ...axialLabels, toolLabel, cornerA, cornerB, cornerC, cornerD, ...refLabels]
+  // 极窄槽加细芯时槽内与芯部都放不下 c / d，退而把四个拐点字母并排到槽口上方，保证互不重叠
+  const [cornerA2, cornerB2, cornerC2, cornerD2] =
+    mouthFits && bottomFits
+      ? [cornerA, cornerB, cornerC, cornerD]
+      : fanOutMouthCorners(xA, xB, xC, xD)
+
+  const labels = [dMajorLabel, dMinorLabel, ...axialLabels, toolLabel, cornerA2, cornerB2, cornerC2, cornerD2, ...refLabels]
+
+  // R 标注最后放置，只避让、不挪动其他标注：依次尝试上槽内、下槽内、芯部 D2 标注左侧、槽口上方
+  const groove: NotchGeometry = { innerTop, innerBottom, notchHeight, xA, xB, xC, xD }
+  const placeFilletLabel = (key: 'r1' | 'r2', symbol: string, raw: string, side: 1 | -1, tangent: number): DiagramLabel => {
+    // 标注贴在圆弧靠槽内的一侧：右侧圆角在拐点左边，左侧圆角在拐点右边
+    const cornerX = side > 0 ? xC : xD
+    const besideX = cornerX - side * (CORNER_OFFSET + tangent)
+    const sideAnchor: DiagramLabel['anchor'] = side > 0 ? 'end' : 'start'
+    const inwardSlide: -1 | 1 = side > 0 ? -1 : 1
+    const text = symbolValue(symbol, raw)
+    const boxWidth = textWidth(text, FONT.dim) + LABEL_PAD_X * 2
+    const make = (anchor: DiagramLabel['anchor'], x: number, y: number) =>
+      createLabel({ key, field: key, kind: 'dim', text, fontSize: FONT.dim, x, y, anchor })
+    const boxLeftOf = (anchor: DiagramLabel['anchor'], anchorX: number) =>
+      anchor === 'end' ? anchorX + LABEL_PAD_X - boxWidth : anchor === 'start' ? anchorX - LABEL_PAD_X : anchorX - boxWidth / 2
+    const leftMin = LABEL_PAD_X
+    const leftMax = FACE_X - 5 - boxWidth
+    const besideLeft = clamp(boxLeftOf(sideAnchor, besideX), leftMin, leftMax)
+    const slots: LabelSlot[] = [
+      {
+        anchor: sideAnchor,
+        left: besideLeft,
+        leftMin,
+        leftMax,
+        y: innerTop - TEXT_LIFT,
+        band: [OUTER_TOP + LABEL_GAP, innerTop - LABEL_GAP],
+        notch: 'upper',
+        slide: inwardSlide,
+      },
+      {
+        anchor: sideAnchor,
+        left: besideLeft,
+        leftMin,
+        leftMax,
+        y: innerBottom + LABEL_GAP + 2 + CAP_RATIO * FONT.dim + LABEL_PAD_Y,
+        band: [innerBottom + LABEL_GAP, OUTER_BOTTOM - LABEL_GAP],
+        notch: 'lower',
+        slide: inwardSlide,
+      },
+      {
+        anchor: 'end',
+        left: dMinorLabel.x1 - LABEL_GAP - boxWidth,
+        leftMin,
+        leftMax,
+        y: dMinorLabel.y,
+        band: [innerTop + LABEL_GAP, innerBottom - LABEL_GAP],
+        notch: null,
+        slide: -1,
+      },
+      {
+        anchor: sideAnchor,
+        left: boxLeftOf(sideAnchor, cornerX - side * CORNER_OFFSET),
+        leftMin,
+        leftMax,
+        y: OUTER_TOP + MOUTH_ROWS[0],
+        band: [0, OUTER_TOP - LABEL_GAP],
+        notch: null,
+        slide: 0,
+      },
+    ]
+    return placeInSlots(make, slots, groove, labels) ?? make(sideAnchor, besideX, innerTop - TEXT_LIFT)
+  }
+  if (r1 > 0 || activeField === 'r1') {
+    labels.push(placeFilletLabel('r1', 'R1', params.r1, 1, tangentRight))
+  }
+  if (r2 > 0 || activeField === 'r2') {
+    labels.push(placeFilletLabel('r2', 'R2', params.r2, -1, tangentLeft))
+  }
 
   return {
     viewBox: `0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`,
@@ -407,6 +695,7 @@ export function buildGrooveDiagram(params: GrooveParams): GrooveDiagramLayout {
       lineBottom: dMinorLabel.y2 + 1,
     },
     axialDims,
+    filletArcs,
     corners: [
       { field: 'l1', x: xA, y: OUTER_TOP },
       { field: 'l2', x: xB, y: OUTER_TOP },

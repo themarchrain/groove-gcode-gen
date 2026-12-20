@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { CalculateResult, GeometryPreview, GrooveParams, ToolStep } from '../types/cam'
 import { isOriginApproachStep, type ViewportMode } from '../composables/usePlayback'
+import { allowanceSideProfile } from '../utils/toolpathGeometry'
 
 const props = withDefaults(
   defineProps<{
@@ -553,46 +554,102 @@ function drawVertex(ctx: CanvasRenderingContext2D, point: Point, radius = 3) {
   ctx.restore()
 }
 
+// 倒圆角后理论顶点不在成品轮廓上，改为浅色虚线小十字，便于核对 L3 / L4 的位置
+function drawTheoreticalVertex(ctx: CanvasRenderingContext2D, point: Point) {
+  ctx.save()
+  ctx.strokeStyle = '#94A3B8'
+  ctx.lineWidth = 1.2
+  ctx.setLineDash([2, 2])
+  ctx.beginPath()
+  ctx.moveTo(point.x - 5, point.y)
+  ctx.lineTo(point.x + 5, point.y)
+  ctx.moveTo(point.x, point.y - 5)
+  ctx.lineTo(point.x, point.y + 5)
+  ctx.stroke()
+  ctx.restore()
+}
+
+type FilletPreview = GeometryPreview['rightFillet']
+
+// 沿当前路径描出底角圆弧：from 为 'wall' 时从斜壁切点进圆弧，为 'bottom' 时从槽底切点进圆弧
+function traceFilletArc(
+  ctx: CanvasRenderingContext2D,
+  tr: PlotTransform,
+  fillet: FilletPreview,
+  mirror: 1 | -1,
+  from: 'wall' | 'bottom',
+) {
+  if (!(fillet && fillet.radius > 0)) {
+    return
+  }
+  const center = tr.screen(fillet.centerZ, mirror * fillet.centerR)
+  const wall = tr.screen(fillet.wallTanZ, mirror * fillet.wallTanR)
+  const bottom = tr.screen(fillet.bottomTanZ, mirror * (fillet.centerR - fillet.radius))
+  const radiusPx = fillet.radius * tr.scale
+  const wallAngle = Math.atan2(wall.y - center.y, wall.x - center.x)
+  const bottomAngle = Math.atan2(bottom.y - center.y, bottom.x - center.x)
+  // 上半剖面向下凹、下半剖面向上凹，同一侧两个半剖面的绕向相反
+  const anticlockwise = mirror < 0
+  if (from === 'wall') {
+    ctx.lineTo(wall.x, wall.y)
+    ctx.arc(center.x, center.y, radiusPx, wallAngle, bottomAngle, anticlockwise)
+  } else {
+    ctx.lineTo(bottom.x, bottom.y)
+    ctx.arc(center.x, center.y, radiusPx, bottomAngle, wallAngle, anticlockwise)
+  }
+}
+
+// 从坐标原点沿 +z 侧到槽左侧外圆描出半个剖面：a →（右底角圆弧）→ 槽底 →（左底角圆弧）→ b
+function traceGrooveProfile(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: GeometryPreview, mirror: 1 | -1) {
+  const outerR = g.dMajor / 2
+  const innerR = g.dMinor / 2
+  const zLeft = g.zPointB - 8
+  const lineTo = (z: number, r: number) => {
+    const p = tr.screen(z, mirror * r)
+    ctx.lineTo(p.x, p.y)
+  }
+  const origin = tr.screen(0, 0)
+  ctx.moveTo(origin.x, origin.y)
+  lineTo(0, outerR)
+  lineTo(g.zPointA, outerR)
+  if (g.rightFillet && g.rightFillet.radius > 0) {
+    traceFilletArc(ctx, tr, g.rightFillet, mirror, 'wall')
+  } else {
+    lineTo(g.zPointC, innerR)
+  }
+  if (g.leftFillet && g.leftFillet.radius > 0) {
+    traceFilletArc(ctx, tr, g.leftFillet, mirror, 'bottom')
+  } else {
+    lineTo(g.zPointD, innerR)
+  }
+  lineTo(g.zPointB, outerR)
+  lineTo(zLeft, outerR)
+}
+
 function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: GeometryPreview) {
   const outerR = g.dMajor / 2
   const innerR = g.dMinor / 2
-  const zA = g.zPointA
-  const zB = g.zPointB
-  const zC = g.zPointC
-  const zD = g.zPointD
-  const zLeft = zB - 8
+  const zLeft = g.zPointB - 8
   const toScreen = (z: number, r: number) => tr.screen(z, r)
 
-  const lowerContour: Point[] = [
-    toScreen(0, 0),
-    toScreen(0, -outerR),
-    toScreen(zA, -outerR),
-    toScreen(zC, -innerR),
-    toScreen(zD, -innerR),
-    toScreen(zB, -outerR),
-    toScreen(zLeft, -outerR),
-  ]
-
+  // 下半剖面：填充刀槽区域并描边
   ctx.save()
-  const lowerPolygon = [
-    ...lowerContour,
-    toScreen(zLeft, 0),
-  ]
   ctx.beginPath()
-  ctx.moveTo(lowerPolygon[0].x, lowerPolygon[0].y)
-  for (let i = 1; i < lowerPolygon.length; i++) {
-    ctx.lineTo(lowerPolygon[i].x, lowerPolygon[i].y)
-  }
+  traceGrooveProfile(ctx, tr, g, -1)
+  const leftBottom = tr.screen(zLeft, 0)
+  ctx.lineTo(leftBottom.x, leftBottom.y)
   ctx.closePath()
   ctx.fillStyle = 'rgba(71, 85, 105, 0.1)'
   ctx.fill()
 
   ctx.save()
   ctx.clip()
-  const minX = Math.min(...lowerPolygon.map((p) => p.x)) - 6
-  const maxX = Math.max(...lowerPolygon.map((p) => p.x)) + 6
-  const minY = Math.min(...lowerPolygon.map((p) => p.y)) - 6
-  const maxY = Math.max(...lowerPolygon.map((p) => p.y)) + 6
+  const origin = tr.screen(0, 0)
+  const farLeft = tr.screen(zLeft, -outerR)
+  const minX = Math.min(origin.x, farLeft.x) - 6
+  const maxX = Math.max(origin.x, farLeft.x) + 6
+  const minY = farLeft.y - 6
+  const maxY = origin.y + 6
   const spacing = 10
   const clipMinX = Math.max(0, minX)
   const clipMaxX = Math.min(view.width, maxX)
@@ -619,10 +676,7 @@ function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: Geometr
   ctx.restore()
 
   ctx.beginPath()
-  ctx.moveTo(lowerContour[0].x, lowerContour[0].y)
-  for (let i = 1; i < lowerContour.length; i++) {
-    ctx.lineTo(lowerContour[i].x, lowerContour[i].y)
-  }
+  traceGrooveProfile(ctx, tr, g, -1)
   ctx.strokeStyle = '#475569'
   ctx.lineWidth = 1.3
   ctx.lineJoin = 'round'
@@ -641,21 +695,9 @@ function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: Geometr
   ctx.restore()
 
   // 上半成品目标轮廓
-  const upperContour: Point[] = [
-    toScreen(0, 0),
-    toScreen(0, outerR),
-    toScreen(zA, outerR),
-    toScreen(zC, innerR),
-    toScreen(zD, innerR),
-    toScreen(zB, outerR),
-    toScreen(zLeft, outerR),
-  ]
   ctx.save()
   ctx.beginPath()
-  ctx.moveTo(upperContour[0].x, upperContour[0].y)
-  for (let i = 1; i < upperContour.length; i++) {
-    ctx.lineTo(upperContour[i].x, upperContour[i].y)
-  }
+  traceGrooveProfile(ctx, tr, g, 1)
   ctx.strokeStyle = '#E2E8F0'
   ctx.lineWidth = 2
   ctx.lineJoin = 'round'
@@ -665,17 +707,25 @@ function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: Geometr
 
   const pO = toScreen(0, 0)
   const pF = toScreen(0, outerR)
-  const pA = toScreen(zA, outerR)
-  const pB = toScreen(zB, outerR)
-  const pC = toScreen(zC, innerR)
-  const pD = toScreen(zD, innerR)
+  const pA = toScreen(g.zPointA, outerR)
+  const pB = toScreen(g.zPointB, outerR)
+  const pC = toScreen(g.zPointC, innerR)
+  const pD = toScreen(g.zPointD, innerR)
 
   drawVertex(ctx, pO)
   drawVertex(ctx, pF)
   drawVertex(ctx, pA)
   drawVertex(ctx, pB)
-  drawVertex(ctx, pC)
-  drawVertex(ctx, pD)
+  if (g.rightFillet && g.rightFillet.radius > 0) {
+    drawTheoreticalVertex(ctx, pC)
+  } else {
+    drawVertex(ctx, pC)
+  }
+  if (g.leftFillet && g.leftFillet.radius > 0) {
+    drawTheoreticalVertex(ctx, pD)
+  } else {
+    drawVertex(ctx, pD)
+  }
 
   drawLabel(ctx, 'F', pF.x + 6, pF.y - 7, 'start')
   drawLabel(ctx, 'O', pO.x + 6, pO.y + 11, 'start')
@@ -686,11 +736,12 @@ function drawLayer1(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: Geometr
 }
 
 function drawLayer2(ctx: CanvasRenderingContext2D, tr: PlotTransform, g: GeometryPreview) {
+  // 右侧余量边界自上而下，左侧自下而上，沿槽底余量线首尾相接；倒圆角且余量圆弧有效时自动折入等距圆弧
+  const right = allowanceSideProfile(g, 'right')
+  const left = allowanceSideProfile(g, 'left')
   const points: Point[] = [
-    tr.screen(g.zRightAllowanceTop, g.dMajor / 2),
-    tr.screen(g.zRightAllowanceBottom, g.xTarget / 2),
-    tr.screen(g.zLeftAllowanceBottom, g.xTarget / 2),
-    tr.screen(g.zLeftAllowanceTop, g.dMajor / 2),
+    ...right.map((p) => tr.screen(p.z, p.r)),
+    ...[...left].reverse().map((p) => tr.screen(p.z, p.r)),
   ]
   ctx.save()
   ctx.strokeStyle = '#F59E0B'

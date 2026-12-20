@@ -104,9 +104,9 @@ function textOf(layout: GrooveDiagramLayout, field: string): string | undefined 
   return layout.labels.find((label) => label.field === field && label.kind === 'dim')?.text
 }
 
-function assertLabelsAreReadable(layout: GrooveDiagramLayout, caseName: string): void {
+function assertLabelsAreReadable(layout: GrooveDiagramLayout, caseName: string, expectedCount = 13): void {
   const [width, height] = layout.viewBox.split(' ').map(Number).slice(2)
-  assert.equal(layout.labels.length, 13, `${caseName}: expected every annotation to be placed`)
+  assert.equal(layout.labels.length, expectedCount, `${caseName}: expected every annotation to be placed`)
   for (const label of layout.labels) {
     assert.ok(
       label.x1 >= 0 && label.y1 >= 0 && label.x2 <= width && label.y2 <= height,
@@ -257,13 +257,139 @@ test('buildGrooveDiagram gives every label a box that can back an active pill', 
 
   assert.deepEqual(
     layout.labels.map((label) => label.key),
-    ['d1', 'd2', 'l3', 'l1', 'l4', 'l2', 'w', 'corner-a', 'corner-b', 'corner-c', 'corner-d', 'ref-F', 'ref-O'],
+    ['d1', 'd2', 'l3', 'l4', 'l1', 'l2', 'w', 'corner-a', 'corner-b', 'corner-c', 'corner-d', 'ref-F', 'ref-O'],
   )
   for (const label of layout.labels) {
     assert.ok(label.x2 - label.x1 >= label.text.length * 3, `${label.key} box too narrow`)
     assert.ok(label.y2 - label.y1 >= label.fontSize * 0.7, `${label.key} box too short`)
     assert.ok(label.x1 <= label.x && label.x <= label.x2, `${label.key} anchor outside the box`)
   }
+})
+
+function dimOf(layout: GrooveDiagramLayout, field: string) {
+  const dim = layout.axialDims.find((item) => item.field === field)
+  assert.ok(dim, `${field} dimension is missing`)
+  return dim
+}
+
+function referenceLayout(name: string, overrides: Partial<GrooveParams> = {}) {
+  const base = name === 'defaults' ? createDefaultParams() : createTestCaseParams()
+  return buildGrooveDiagram({ ...base, ...REFERENCE_CASES[name], ...overrides })
+}
+
+test('buildGrooveDiagram puts L3 and L4 above the part and L1 and L2 below', () => {
+  for (const name of Object.keys(REFERENCE_CASES)) {
+    const layout = referenceLayout(name)
+    const l3 = dimOf(layout, 'l3')
+    const l4 = dimOf(layout, 'l4')
+    const l1 = dimOf(layout, 'l1')
+    const l2 = dimOf(layout, 'l2')
+    assert.ok(l3.y < layout.faceTop && l4.y < layout.faceTop, `${name}: L3 and L4 should sit above the part`)
+    assert.ok(l1.y > layout.faceBottom && l2.y > layout.faceBottom, `${name}: L1 and L2 should sit below the part`)
+    assert.equal(l3.featureY, layout.innerTop, `${name}: L3 measures to the theoretical vertex c`)
+    assert.equal(l4.featureY, layout.innerTop, `${name}: L4 measures to the theoretical vertex d`)
+    assert.equal(l1.featureY, layout.faceBottom, `${name}: L1 measures to a mouth corner`)
+    assert.equal(l2.featureY, layout.faceBottom, `${name}: L2 measures to a mouth corner`)
+    // 较短的尺寸靠内一排：上方 L3 在 L4 之下，下方 L1 在 L2 之上
+    assert.ok(l3.y > l4.y, `${name}: L3 should be the inner row above the part`)
+    assert.ok(l1.y < l2.y, `${name}: L1 should be the inner row below the part`)
+    for (const field of ["l3", "l4"] as const) {
+      assert.ok(layout.labels.find((label) => label.key === field)!.y < layout.faceTop, `${name}: ${field} label`)
+    }
+    for (const field of ["l1", "l2"] as const) {
+      assert.ok(layout.labels.find((label) => label.key === field)!.y > layout.faceBottom, `${name}: ${field} label`)
+    }
+  }
+})
+
+const FILLET_CASES: Record<string, [string, string]> = {
+  symmetric: ['5', '5'],
+  'right only': ['6', '0'],
+  asymmetric: ['1', '8'],
+  'three-decimal': ['12.125', '0.375'],
+}
+
+test('buildGrooveDiagram rounds the profile and labels R1 / R2 only for positive radii', () => {
+  const sharp = buildGrooveDiagram(createTestCaseParams())
+  assert.doesNotMatch(sharp.profilePath, / A /)
+  assert.equal(textOf(sharp, 'r1'), undefined)
+  assert.equal(textOf(sharp, 'r2'), undefined)
+  assert.deepEqual(sharp.filletArcs, [])
+
+  const layout = buildGrooveDiagram({ ...createTestCaseParams(), r1: '5', r2: '3' })
+  assert.match(layout.profilePath, / A /)
+  assert.equal(textOf(layout, 'r1'), 'R1 5')
+  assert.equal(textOf(layout, 'r2'), 'R2 3')
+  assert.deepEqual(
+    layout.filletArcs.map((arc) => arc.field),
+    ['r1', 'r2'],
+  )
+  for (const arc of layout.filletArcs) {
+    assert.match(arc.path, /^M -?[\d.]+ -?[\d.]+ A [\d.]+ [\d.]+ 0 0 [01] -?[\d.]+ -?[\d.]+ M -?[\d.]+ -?[\d.]+ A [\d.]+ [\d.]+ 0 0 [01] -?[\d.]+ -?[\d.]+$/)
+  }
+  // L3 / L4 引出线与拐点仍指向未倒圆的理论顶点
+  const l3 = dimOf(layout, 'l3')
+  const l4 = dimOf(layout, 'l4')
+  assert.equal(l3.x, dimOf(sharp, 'l3').x)
+  assert.equal(l4.x, dimOf(sharp, 'l4').x)
+  assert.deepEqual(
+    layout.corners.filter((corner) => corner.field === 'l3' || corner.field === 'l4'),
+    [
+      { field: 'l3', x: l3.x, y: layout.innerTop },
+      { field: 'l4', x: l4.x, y: layout.innerTop },
+    ],
+  )
+  // R1 标注留在拐点 c 左侧的槽内，R2 标注留在拐点 d 右侧
+  const labelOf = (field: string) => layout.labels.find((label) => label.key === field)!
+  assert.ok(labelOf('r1').x2 <= l3.x, 'R1 label should stay left of corner c')
+  assert.ok(labelOf('r2').x1 >= l4.x, 'R2 label should stay right of corner d')
+  assertLabelsAreReadable(layout, 'TC-01 with fillets', 15)
+})
+
+test('buildGrooveDiagram reveals a zero-radius label only while its input is active', () => {
+  const layout = buildGrooveDiagram(createTestCaseParams(), 'r1')
+  assert.equal(textOf(layout, 'r1'), 'R1 0')
+  assert.equal(textOf(layout, 'r2'), undefined)
+  assert.equal(layout.filletArcs.length, 0)
+  assertLabelsAreReadable(layout, 'TC-01 with R1 active', 14)
+
+  for (const raw of ['', '   ', 'abc']) {
+    const fallback = buildGrooveDiagram({ ...createTestCaseParams(), r1: raw, r2: '4' }, 'r1')
+    assert.equal(textOf(fallback, 'r1'), 'R1', `r1=${JSON.stringify(raw)}`)
+    assert.equal(textOf(fallback, 'r2'), 'R2 4', `r1=${JSON.stringify(raw)}`)
+  }
+})
+
+test('buildGrooveDiagram keeps fillet labels readable for the reference cases', () => {
+  for (const name of Object.keys(REFERENCE_CASES)) {
+    for (const [filletName, [r1, r2]] of Object.entries(FILLET_CASES)) {
+      const layout = referenceLayout(name, { r1, r2 })
+      assert.equal(textOf(layout, 'r1'), r1 === '0' ? undefined : `R1 ${formatDiagramValue(r1)}`, `${name} / ${filletName}`)
+      assert.equal(textOf(layout, 'r2'), r2 === '0' ? undefined : `R2 ${formatDiagramValue(r2)}`, `${name} / ${filletName}`)
+      assertLabelsAreReadable(layout, `${name} / ${filletName}`, 13 + Number(r1 !== '0') + Number(r2 !== '0'))
+    }
+  }
+})
+
+const THIN_CORE_NARROW_AXIAL: Record<string, Partial<GrooveParams>> = {
+  'slot at the face': { l1: '0', l3: '0.5', l4: '2.5', l2: '3' },
+  'narrow mid part': { l1: '0.5', l3: '1', l4: '1.5', l2: '2.5' },
+  'narrow away from the face': { l1: '10', l3: '10.5', l4: '12', l2: '13' },
+  'one millimetre features': { l1: '2', l3: '2.5', l4: '5.5', l2: '6' },
+}
+
+test('buildGrooveDiagram keeps corner letters clear of D2 in narrow thin-core grooves', () => {
+  let checked = 0
+  for (const d2 of ['12', '12.625', '5']) {
+    for (const [name, axial] of Object.entries(THIN_CORE_NARROW_AXIAL)) {
+      for (const [filletName, radii] of Object.entries({ sharp: {}, round: { r1: '1', r2: '1' } })) {
+        const layout = buildGrooveDiagram({ ...createTestCaseParams(), ...axial, d2, ...radii })
+        assertLabelsAreReadable(layout, `D2=${d2} ${name} / ${filletName}`, radii.r1 ? 15 : 13)
+        checked++
+      }
+    }
+  }
+  assert.equal(checked, 24)
 })
 
 test('buildGrooveDiagram anchors short axial labels clear of the face line', () => {

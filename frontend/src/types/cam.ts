@@ -9,6 +9,8 @@ export const NUMERIC_FIELD_KEYS = [
   'l2',
   'l3',
   'l4',
+  'r1',
+  'r2',
   'w',
   'layerDepth',
   'stepOver',
@@ -30,6 +32,8 @@ export interface GrooveParams {
   l2: string
   l3: string
   l4: string
+  r1: string
+  r2: string
   w: string
   layerDepth: string
   stepOver: string
@@ -55,6 +59,8 @@ const DEFAULT_PARAMS: Readonly<GrooveParams> = Object.freeze({
   l2: '48',
   l3: '8',
   l4: '42',
+  r1: '0',
+  r2: '0',
   w: '4',
   layerDepth: '1',
   stepOver: '3',
@@ -74,6 +80,8 @@ const TEST_CASE_PARAMS: Readonly<GrooveParams> = Object.freeze({
   l2: '70.8',
   l3: '6',
   l4: '68',
+  r1: '0',
+  r2: '0',
   w: '4',
   layerDepth: '1',
   stepOver: '3',

@@ -22,7 +22,7 @@ import {
   type ValidationIssue,
 } from '../types/cam'
 import { buildDerivedSummary } from '../utils/derivedSummary'
-import { formatIssueMessage } from '../utils/issueMessage'
+import { formatIssueMessage, issueFields } from '../utils/issueMessage'
 import { countProgramLines } from '../utils/programBlock'
 import {
   formatNumberDisplay,
@@ -61,6 +61,8 @@ const geometryFields: NumberFieldDef[] = [
   { field: 'l3', label: '右槽底 L3', unit: 'mm', step: 0.1 },
   { field: 'l2', label: '左槽口 L2', unit: 'mm', step: 0.1 },
   { field: 'l4', label: '左槽底 L4', unit: 'mm', step: 0.1 },
+  { field: 'r1', label: '右底圆弧 R1', unit: 'mm', step: 0.1 },
+  { field: 'r2', label: '左底圆弧 R2', unit: 'mm', step: 0.1 },
 ]
 
 const cuttingFields: NumberFieldDef[] = [
@@ -116,12 +118,11 @@ const derivedItems = computed(() => buildDerivedSummary(props.params))
 const errorsByField = computed(() => {
   const map = new Map<string, string[]>()
   for (const issue of errorIssues.value) {
-    if (!issue.field) {
-      continue
+    for (const field of issueFields(issue)) {
+      const messages = map.get(field) ?? []
+      messages.push(issue.message)
+      map.set(field, messages)
     }
-    const messages = map.get(issue.field) ?? []
-    messages.push(issue.message)
-    map.set(issue.field, messages)
   }
   return map
 })

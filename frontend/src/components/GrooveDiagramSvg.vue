@@ -10,7 +10,7 @@ const props = defineProps<{
   activeField: string | null
 }>()
 
-const layout = computed(() => buildGrooveDiagram(props.params))
+const layout = computed(() => buildGrooveDiagram(props.params, props.activeField))
 
 function isActive(field: string): boolean {
   return props.activeField === field
@@ -145,6 +145,14 @@ function isActive(field: string): boolean {
       >
         <circle :cx="corner.x" :cy="corner.y" r="2.2" class="corner-dot" />
       </g>
+
+      <!-- 槽底圆角：聚焦或悬停 R1 / R2 时描亮对应圆弧 -->
+      <path
+        v-for="arc in layout.filletArcs"
+        :key="arc.field"
+        :d="arc.path"
+        :class="['fillet-arc', { active: isActive(arc.field) }]"
+      />
 
       <!-- 坐标系原点 O -->
       <circle :cx="layout.faceX" :cy="layout.centerY" r="2.8" class="origin-dot" />
@@ -360,6 +368,19 @@ function isActive(field: string): boolean {
 
 .corner-group.active .corner-dot {
   fill: #2563eb;
+  stroke: #2563eb;
+}
+
+.fillet-arc {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.fillet-arc.active {
   stroke: #2563eb;
 }
 

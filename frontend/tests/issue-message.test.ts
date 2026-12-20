@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { ValidationIssue } from '../src/types/cam.ts'
-import { formatIssueMessage } from '../src/utils/issueMessage.ts'
+import { formatIssueMessage, issueFields } from '../src/utils/issueMessage.ts'
 
 const LABELS = new Map<string, string>([
   ['d1', '大径 D1'],
@@ -10,6 +10,8 @@ const LABELS = new Map<string, string>([
   ['l3', '右槽底 L3'],
   ['programHeader', '程序头'],
   ['programFooter', '程序尾'],
+  ['r1', '右底圆弧 R1'],
+  ['r2', '左底圆弧 R2'],
   ['stepOver', '横向步距 S'],
   ['feed', '进给速度 F'],
   ['zStart', '初始安全 Z_start'],
@@ -19,6 +21,21 @@ function message(field: string, code: string, text: string): string {
   const issue: ValidationIssue = { level: 'error', field, code, message: text }
   return formatIssueMessage(issue, LABELS)
 }
+
+test('issueFields marks every input owned by a shared geometry error', () => {
+  const overlap: ValidationIssue = {
+    level: 'error',
+    field: 'r1',
+    code: 'ERR_BOTTOM_ARCS_OVERLAP',
+    message: '槽底左右圆弧 R1、R2 相交（所需槽底跨度超过 L4 - L3），请减小圆弧半径或增大槽底宽度',
+  }
+  assert.deepEqual(issueFields(overlap), ['r1', 'r2'])
+  assert.equal(formatIssueMessage(overlap, LABELS), overlap.message)
+
+  assert.deepEqual(issueFields({ level: 'error', field: 'w', code: 'ERR_TOP_WIDTH_TOO_NARROW', message: '' }), ['w'])
+  assert.deepEqual(issueFields({ level: 'error', field: 'r2', code: 'ERR_R2_EXCEEDS_WALL', message: '' }), ['r2'])
+  assert.deepEqual(issueFields({ level: 'error', field: '', code: 'ERR_STEP_LIMIT_EXCEEDED', message: '' }), [])
+})
 
 test('formatIssueMessage prefixes the parameter name when the message omits the field', () => {
   assert.equal(message('l1', 'ERR_PARSE_DECIMAL', '请输入有效的数值'), '右槽口 L1：请输入有效的数值')
