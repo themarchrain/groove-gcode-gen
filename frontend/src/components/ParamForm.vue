@@ -243,7 +243,7 @@ const safeRetractFeedback = computed(() =>
           <span>零件几何尺寸</span>
           <span class="section-hint">单位 mm</span>
         </div>
-        <NGrid :cols="2" :x-gap="10" :y-gap="0">
+        <NGrid :cols="2" :x-gap="10" :y-gap="8">
           <NGridItem v-for="field in geometryFields" :key="field.field">
             <NFormItem
               :label="field.label"
@@ -284,7 +284,7 @@ const safeRetractFeedback = computed(() =>
           <span class="section-bar" />
           <span>刀具与切削参数</span>
         </div>
-        <NGrid :cols="2" :x-gap="10" :y-gap="0">
+        <NGrid :cols="2" :x-gap="10" :y-gap="8">
           <NGridItem
             v-for="field in cuttingFields"
             :key="field.field"
@@ -329,7 +329,7 @@ const safeRetractFeedback = computed(() =>
           <span class="section-bar" />
           <span>安全与防撞设置</span>
         </div>
-        <NGrid :cols="2" :x-gap="10" :y-gap="0">
+        <NGrid :cols="2" :x-gap="10" :y-gap="8">
           <NGridItem v-for="field in zStartField" :key="field.field">
             <NFormItem
               :label="field.label"
@@ -516,14 +516,14 @@ const safeRetractFeedback = computed(() =>
 }
 
 .form-section + .form-section {
-  margin-top: 4px;
+  margin-top: 12px;
 }
 
 .section-heading {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
   color: #334155;
   font-size: 12px;
   font-weight: 700;
@@ -586,7 +586,7 @@ const safeRetractFeedback = computed(() =>
 .program-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 6px 0 2px;
 }
 
@@ -605,11 +605,13 @@ const safeRetractFeedback = computed(() =>
 }
 
 .param-form :deep(.n-form-item) {
+  --n-label-height: 0px !important;
   margin-bottom: 0;
 }
 
 .param-form :deep(.n-form-item-label) {
-  padding-bottom: 2px !important;
+  min-height: 0;
+  padding: 0 0 3px 2px !important;
   color: #475569;
   font-weight: 500;
 }
