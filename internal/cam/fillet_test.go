@@ -14,8 +14,8 @@ import (
 	"groove-gcode-gen/internal/model"
 )
 
-// roundingSlack 是坐标按 0.001 mm 舍入后仍允许的余量亏损
-const roundingSlack = 1.001e-3
+// roundingSlack 是坐标按 0.01 mm 四舍五入（最大半步误差 0.005 mm）后仍允许的余量亏损
+const roundingSlack = 5.001e-3
 
 // polylineSlack 是成品圆弧用 4000 段折线逼近带来的矢高（R ≤ 8 时约 1e-7）
 const polylineSlack = 1e-6
@@ -260,8 +260,8 @@ func TestFilletZeroRadiusMatchesStraightBottomOutput(t *testing.T) {
 		sha    string
 	}{
 		// sha 为无圆角直底基线对同一算例输出的 SHA-256
-		"TC-01": {filletParams("", ""), 1593, "2cf7cc7b295051feed92791cd23856a04a0f2dd3949dfc1c9896ea29c54b1c69"},
-		"TC-02": {asymmetricParams("", ""), 1083, "f939eb35925f2a25fa833ad3ba4c4d23600d3a4b1f2b243aa571af3d27855c8a"},
+		"TC-01": {filletParams("", ""), 1593, "06cf74ad99f1e212b11a483c2f02a71ef009261b4bdd41470d92ddcb4af01ad4"},
+		"TC-02": {asymmetricParams("", ""), 1083, "732aeb64f8e766ede3db2f57166ddbca56417d566128a06fce06fd0267b3c1b9"},
 	}
 	vertexZ := map[string][2]float64{"TC-01": {-6, -68}, "TC-02": {-5, -40}}
 	for name, c := range cases {
@@ -394,6 +394,7 @@ func TestSymmetricFilletsNarrowLayersInsideArcZone(t *testing.T) {
 		t.Fatalf("layer counts = %d/%d, want equal", len(res.Layers), len(base.Layers))
 	}
 	entered := 0
+	narrowed := 0
 	for i := range res.Layers {
 		l, b := res.Layers[i], base.Layers[i]
 		if l.ZRightBound > b.ZRightBound+1e-9 || l.ZLeftBound < b.ZLeftBound-1e-9 {
@@ -402,24 +403,30 @@ func TestSymmetricFilletsNarrowLayersInsideArcZone(t *testing.T) {
 		rightInArc := l.TargetX < 2*res.Geometry.RightFillet.AllowanceWallTanR
 		leftInArc := l.TargetX < 2*res.Geometry.LeftFillet.AllowanceWallTanR
 		if rightInArc {
-			if !(l.ZRightBound < b.ZRightBound-1e-6) {
-				t.Fatalf("layer %d is inside the right arc zone but its right bound %v is not narrower than %v", l.LayerIndex, l.ZRightBound, b.ZRightBound)
+			if l.ZRightBound > b.ZRightBound+1e-9 {
+				t.Fatalf("layer %d is inside the right arc zone but its right bound %v is wider than %v", l.LayerIndex, l.ZRightBound, b.ZRightBound)
+			}
+			if l.ZRightBound < b.ZRightBound-1e-9 {
+				narrowed++
 			}
 			entered++
 		} else if !approx(l.ZRightBound, b.ZRightBound, 1e-9) {
 			t.Fatalf("layer %d right bound %v should match the baseline %v above the arc zone", l.LayerIndex, l.ZRightBound, b.ZRightBound)
 		}
 		if leftInArc {
-			if !(l.ZLeftBound > b.ZLeftBound+1e-6) {
-				t.Fatalf("layer %d is inside the left arc zone but its left bound %v is not narrower than %v", l.LayerIndex, l.ZLeftBound, b.ZLeftBound)
+			if l.ZLeftBound < b.ZLeftBound-1e-9 {
+				t.Fatalf("layer %d is inside the left arc zone but its left bound %v is wider than %v", l.LayerIndex, l.ZLeftBound, b.ZLeftBound)
+			}
+			if l.ZLeftBound > b.ZLeftBound+1e-9 {
+				narrowed++
 			}
 			entered++
 		} else if !approx(l.ZLeftBound, b.ZLeftBound, 1e-9) {
 			t.Fatalf("layer %d left bound %v should match the baseline %v above the arc zone", l.LayerIndex, l.ZLeftBound, b.ZLeftBound)
 		}
 	}
-	if entered == 0 {
-		t.Fatal("no layer reached the arc zone; the case cannot prove narrowing")
+	if entered == 0 || narrowed == 0 {
+		t.Fatal("no layer showed narrower bounds inside the arc zone")
 	}
 }
 
@@ -588,7 +595,7 @@ func TestFilletNarrowedBottomTruncatesDeepLayers(t *testing.T) {
 			}
 		}
 		n := len(res.GCodeLines)
-		wantTail := []string{"G00 X150.500", "G00 Z100.000", "M05", "M09", "M30"}
+		wantTail := []string{"G00 X150.5", "G00 Z100.0", "M05", "M09", "M30"}
 		for i, want := range wantTail {
 			if res.GCodeLines[n-len(wantTail)+i] != want {
 				t.Fatalf("%s: tail = %q, want %q", c.name, res.GCodeLines[n-len(wantTail):], wantTail)

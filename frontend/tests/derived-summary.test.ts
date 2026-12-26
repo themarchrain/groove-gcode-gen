@@ -48,7 +48,7 @@ test('buildDerivedSummary does not over-estimate the layer count on float traps'
   assert.equal(summaryValues({ d1: '50', d2: '30.5', allowance: '0', layerDepth: '0.1' })[5], '195 层')
   assert.equal(summaryValues({ d1: '50.3', d2: '49', allowance: '0', layerDepth: '0.1' })[5], '13 层')
   assert.equal(summaryValues({ d1: '50', d2: '26.9995', allowance: '0', layerDepth: '1' })[5], '23 层')
-  assert.equal(summaryValues({ layerDepth: '0.001' })[5], '23099 层')
+  assert.equal(summaryValues({ layerDepth: '0.01' })[5], '2309 层')
   assert.equal(summaryValues({ d1: '28', d2: '27', allowance: '0', layerDepth: '1' })[5], '1 层')
 })
 
@@ -77,6 +77,7 @@ test('buildDerivedSummary falls back to a dash for invalid depth inputs', () => 
   assert.equal(summaryValues({ allowance: '-0.5' })[4], '—')
   assert.equal(summaryValues({ d1: '30', d2: '27.4', allowance: '2.6' })[5], '—')
   assert.equal(summaryValues({ d1: '27.5', d2: '27', allowance: '0.5' })[5], '—')
+  assert.equal(summaryValues({ layerDepth: '0.009' })[5], '—')
   assert.equal(summaryValues({ layerDepth: '0.0009' })[5], '—')
   assert.equal(summaryValues({ layerDepth: '-1' })[5], '—')
   assert.equal(summaryValues({ d2: '0' })[5], '—')

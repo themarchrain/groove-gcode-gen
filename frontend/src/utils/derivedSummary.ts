@@ -20,7 +20,7 @@ export interface DerivedSummaryItem {
 const PLACEHOLDER = '—'
 
 // 与后端 planner 末层判定使用的最小分辨率一致，剩余切深不超过该值时直接切到目标底径
-const MIN_STEP_EPS = 0.001
+const MIN_STEP_EPS = 0.01
 
 function parse(value: string): number | null {
   const raw = value.trim()

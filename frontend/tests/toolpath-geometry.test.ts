@@ -23,8 +23,8 @@ const HORIZONTAL: Snapshot = {
   zPointD: -68,
   zRightAllowanceTop: -3.4,
   zLeftAllowanceTop: -70.6,
-  zRightAllowanceBottom: -9.949,
-  zLeftAllowanceBottom: -65.631,
+  zRightAllowanceBottom: -9.95,
+  zLeftAllowanceBottom: -65.63,
   toolWidth: 4,
   zStart: 3,
   rightFillet: {
@@ -56,8 +56,8 @@ const HORIZONTAL: Snapshot = {
 // 法向偏置只改变斜壁余量线位置（槽口余量点外移），圆弧快照不变
 const NORMAL: Snapshot = {
   ...HORIZONTAL,
-  zRightAllowanceTop: -3.406,
-  zLeftAllowanceTop: -70.594,
+  zRightAllowanceTop: -3.41,
+  zLeftAllowanceTop: -70.59,
 }
 
 // A=2.0（单边 1.0）、R1=0.8、R2=1.0：圆角整段落在余量以内，有效半径为 0，按斜壁直线留余量
@@ -66,8 +66,8 @@ const COVERED: Snapshot = {
   xTarget: 29,
   zRightAllowanceTop: -4.2,
   zLeftAllowanceTop: -69.8,
-  zRightAllowanceBottom: -6.762,
-  zLeftAllowanceBottom: -67.238,
+  zRightAllowanceBottom: -6.76,
+  zLeftAllowanceBottom: -67.24,
   rightFillet: {
     radius: 0.8,
     centerZ: -6.631762432073629,
@@ -96,8 +96,8 @@ const COVERED: Snapshot = {
 
 const SHARP: Snapshot = {
   ...HORIZONTAL,
-  zRightAllowanceBottom: -6.152,
-  zLeftAllowanceBottom: -67.848,
+  zRightAllowanceBottom: -6.15,
+  zLeftAllowanceBottom: -67.85,
   rightFillet: { ...HORIZONTAL.rightFillet, radius: 0, effectiveRadius: 0 },
   leftFillet: { ...HORIZONTAL.leftFillet, radius: 0, effectiveRadius: 0 },
 }
@@ -114,7 +114,7 @@ const LEFT_STRAIGHT: Snapshot = {
   zPointD: -20,
   zRightAllowanceTop: -5,
   zLeftAllowanceTop: -19,
-  zRightAllowanceBottom: -11.385164807134505,
+  zRightAllowanceBottom: -11.39,
   zLeftAllowanceBottom: -14,
   rightFillet: {
     radius: 5,
@@ -154,8 +154,8 @@ const LARGE_RIGHT: Snapshot = {
   zPointD: -80,
   zRightAllowanceTop: -5,
   zLeftAllowanceTop: -89,
-  zRightAllowanceBottom: -28.08326112068523,
-  zLeftAllowanceBottom: -80,
+  zRightAllowanceBottom: -28.08,
+  zLeftAllowanceBottom: -77.93,
   rightFillet: {
     radius: 34,
     centerZ: -28.08326112068523,
@@ -234,8 +234,8 @@ test('allowanceSideProfile joins the offset arc with almost no step when the wal
   const points = allowanceSideProfile(g, 'right', 8)
   const wallEnd = points[1]
   const arcStart = points[2]
-  // 仅剩快照按 0.001 mm 舍入槽口余量点带来的偏差
-  assert.ok(Math.abs(wallEnd.z - arcStart.z) < 1e-3, `step = ${wallEnd.z - arcStart.z}`)
+  // 快照槽口余量点按 0.01 mm 舍入带来的偏差（≤ 0.005 mm），与后端输出分辨率一致
+  assert.ok(Math.abs(wallEnd.z - arcStart.z) < 5.001e-3, `step = ${wallEnd.z - arcStart.z}`)
 })
 
 test('allowanceSideProfile mirrors the offset arc on the left side', () => {

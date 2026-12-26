@@ -7,7 +7,7 @@ import (
 )
 
 var (
-	minStepEps = decimal.NewFromFloat(0.001)
+	minStepEps = decimal.NewFromFloat(0.01)
 	one        = decimal.NewFromInt(1)
 	two        = decimal.NewFromInt(2)
 	hundred    = decimal.NewFromInt(100)
@@ -25,27 +25,31 @@ func parseDecimal(s string) (decimal.Decimal, bool) {
 	return d, true
 }
 
-func round3(d decimal.Decimal) decimal.Decimal {
-	r := d.Round(3)
+func round2(d decimal.Decimal) decimal.Decimal {
+	r := d.Round(2)
 	if r.IsZero() {
 		return decimal.Zero
 	}
 	return r
 }
 
-func coordFloat(d decimal.Decimal) float64 {
-	f, _ := round3(d).Float64()
-	return f
-}
-
-func formatCoord(d decimal.Decimal) string {
-	return round3(d).StringFixed(3)
-}
-
-func formatFeed(d decimal.Decimal) string {
-	s := d.Round(4).String()
+func formatFixed2Trim(d decimal.Decimal) string {
+	s := round2(d).String()
 	if !strings.Contains(s, ".") {
 		s += ".0"
 	}
 	return s
+}
+
+func coordFloat(d decimal.Decimal) float64 {
+	f, _ := round2(d).Float64()
+	return f
+}
+
+func formatCoord(d decimal.Decimal) string {
+	return formatFixed2Trim(d)
+}
+
+func formatFeed(d decimal.Decimal) string {
+	return formatFixed2Trim(d)
 }

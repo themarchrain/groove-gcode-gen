@@ -44,7 +44,7 @@ test('formatIssueMessage prefixes the parameter name when the message omits the 
 })
 
 test('formatIssueMessage keeps messages that already name their field', () => {
-  const resolution = '横向步距 S 不能小于最小分辨率 0.001 mm'
+  const resolution = '横向步距 S 不能小于最小分辨率 0.01 mm'
   assert.equal(message('stepOver', 'ERR_STEP_MIN_RESOLUTION', resolution), resolution)
 
   const order = '轴向距离必须满足 0 ≤ L1 ≤ L3 < L4 ≤ L2，当前参数存在倒扣或边界交叉，直柄切槽刀无法加工'

@@ -38,8 +38,8 @@ func newStepEmitter(feedTxt string, lineOffset int) *stepEmitter {
 }
 
 func (e *stepEmitter) emit(moveType model.MoveType, phase string, layerIndex int, toZ, toX decimal.Decimal) bool {
-	z := round3(toZ)
-	x := round3(toX)
+	z := round2(toZ)
+	x := round2(toX)
 	if e.hasPos && z.Equal(e.curZ) && x.Equal(e.curX) {
 		return true
 	}

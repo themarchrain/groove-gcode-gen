@@ -130,13 +130,13 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 	if p.layerDepth.LessThanOrEqual(decimal.Zero) {
 		addError("layerDepth", "ERR_N_POSITIVE", "每层切深 n 必须大于 0")
 	} else if p.layerDepth.LessThan(minStepEps) {
-		addError("layerDepth", "ERR_N_MIN_RESOLUTION", "每层切深 n 不能小于最小分辨率 0.001 mm")
+		addError("layerDepth", "ERR_N_MIN_RESOLUTION", "每层切深 n 不能小于最小分辨率 0.01 mm")
 	}
 	if p.stepOver.LessThanOrEqual(decimal.Zero) ||
 		(p.w.GreaterThan(decimal.Zero) && p.stepOver.GreaterThanOrEqual(p.w)) {
 		addError("stepOver", "ERR_STEP_RANGE", "横向步距 S 必须满足 0 < S < W，否则会留下未切断残筋或无效移动")
 	} else if p.stepOver.LessThan(minStepEps) {
-		addError("stepOver", "ERR_STEP_MIN_RESOLUTION", "横向步距 S 不能小于最小分辨率 0.001 mm")
+		addError("stepOver", "ERR_STEP_MIN_RESOLUTION", "横向步距 S 不能小于最小分辨率 0.01 mm")
 	}
 	if p.allowance.IsNegative() {
 		addError("allowance", "ERR_ALLOWANCE_NON_NEG", "粗加工留余量 A 不能为负数")
@@ -149,6 +149,8 @@ func validate(params model.GrooveParams) (parsedParams, []model.ValidationIssue,
 	}
 	if p.feed.LessThanOrEqual(decimal.Zero) {
 		addError("feed", "ERR_FEED_POSITIVE", "切削进给速度 F 必须大于 0")
+	} else if p.feed.LessThan(minStepEps) {
+		addError("feed", "ERR_FEED_MIN_RESOLUTION", "切削进给速度 F 不能小于最小分辨率 0.01 mm/r")
 	}
 
 	geometryValid := true

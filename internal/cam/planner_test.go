@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/shopspring/decimal"
+
 	"groove-gcode-gen/internal/model"
 )
 
@@ -133,16 +135,16 @@ func TestTC01_StandardExample(t *testing.T) {
 	}
 
 	wantHead := []string{
-		"G00 X52.500 Z3.000",
-		"G00 Z-39.000",
-		"G01 X49.500 F0.1",
-		"G00 X51.500",
-		"G00 Z-42.000",
-		"G01 X49.500 F0.1",
-		"G00 X51.500",
-		"G00 Z-45.000",
-		"G01 X49.500 F0.1",
-		"G00 X51.500",
+		"G00 X52.5 Z3.0",
+		"G00 Z-39.0",
+		"G01 X49.5 F0.1",
+		"G00 X51.5",
+		"G00 Z-42.0",
+		"G01 X49.5 F0.1",
+		"G00 X51.5",
+		"G00 Z-45.0",
+		"G01 X49.5 F0.1",
+		"G00 X51.5",
 	}
 	if len(res.GCodeLines) < len(wantHead) {
 		t.Fatalf("too few gcode lines: %d", len(res.GCodeLines))
@@ -160,8 +162,8 @@ func TestTC01_StandardExample(t *testing.T) {
 	if !approx(l1.RetractX, 51.5, 1e-9) {
 		t.Fatalf("layer 1 retract X = %v, want 51.5", l1.RetractX)
 	}
-	if !approx(l1.ZProgMax, -7.519, 1e-9) || !approx(l1.ZProgMin, -70.481, 1e-9) {
-		t.Fatalf("layer 1 bounds = [%v, %v], want [-70.481, -7.519]", l1.ZProgMin, l1.ZProgMax)
+	if !approx(l1.ZProgMax, -7.52, 1e-9) || !approx(l1.ZProgMin, -70.48, 1e-9) {
+		t.Fatalf("layer 1 bounds = [%v, %v], want [-70.48, -7.52]", l1.ZProgMin, l1.ZProgMax)
 	}
 	if !approx(l1.ZMid, -39.0, 1e-9) {
 		t.Fatalf("layer 1 mid = %v, want -39", l1.ZMid)
@@ -171,14 +173,14 @@ func TestTC01_StandardExample(t *testing.T) {
 	if !approx(l24.RetractX, 29.4, 1e-9) {
 		t.Fatalf("layer 24 retract X = %v, want 29.4", l24.RetractX)
 	}
-	if !approx(l24.ZProgMax, -10.152, 1e-9) || !approx(l24.ZProgMin, -67.848, 1e-9) {
-		t.Fatalf("layer 24 bounds = [%v, %v], want [-67.848, -10.152]", l24.ZProgMin, l24.ZProgMax)
+	if !approx(l24.ZProgMax, -10.15, 1e-9) || !approx(l24.ZProgMin, -67.85, 1e-9) {
+		t.Fatalf("layer 24 bounds = [%v, %v], want [-67.85, -10.15]", l24.ZProgMin, l24.ZProgMax)
 	}
-	if !approx(l24.AvailableW, 61.695, 0.001) {
-		t.Fatalf("layer 24 available width = %v, want 61.695", l24.AvailableW)
+	if !approx(l24.AvailableW, 61.7, 0.001) {
+		t.Fatalf("layer 24 available width = %v, want 61.7", l24.AvailableW)
 	}
 
-	// 每层从 -39.000 中点起刀，先左后右，左右分别补切到边界
+	// 每层从 -39.0 中点起刀，先左后右，左右分别补切到边界
 	for _, layer := range res.Layers {
 		if !approx(layer.ZMid, -39.0, 1e-9) {
 			t.Fatalf("layer %d mid = %v, want -39", layer.LayerIndex, layer.ZMid)
@@ -243,7 +245,7 @@ func TestTC01_StandardExample(t *testing.T) {
 		}
 	}
 
-	// 第 1 层左侧完整刀路：11 次左扩，最后一刀为 -70.481；右侧首刀 -36.000，末刀 -7.519
+	// 第 1 层左侧完整刀路：11 次左扩，最后一刀为 -70.48；右侧首刀 -36.0，末刀 -7.52
 	checkLayer1Cuts := func(phase string) []float64 {
 		var zs []float64
 		for _, st := range layerSteps(res, 1) {
@@ -258,16 +260,16 @@ func TestTC01_StandardExample(t *testing.T) {
 	if len(leftZs) != 11 || len(rightZs) != 11 {
 		t.Fatalf("layer 1 left/right cut counts = %d/%d, want 11/11", len(leftZs), len(rightZs))
 	}
-	if !approx(leftZs[0], -42.0, 1e-9) || !approx(leftZs[10], -70.481, 1e-9) {
+	if !approx(leftZs[0], -42.0, 1e-9) || !approx(leftZs[10], -70.48, 1e-9) {
 		t.Fatalf("layer 1 left cuts = %v", leftZs)
 	}
-	if !approx(rightZs[0], -36.0, 1e-9) || !approx(rightZs[10], -7.519, 1e-9) {
+	if !approx(rightZs[0], -36.0, 1e-9) || !approx(rightZs[10], -7.52, 1e-9) {
 		t.Fatalf("layer 1 right cuts = %v", rightZs)
 	}
 
-	// 结尾两行严格为 G00 X150.500 与 G00 Z100.000
+	// 结尾两行严格为 G00 X150.5 与 G00 Z100.0
 	n := len(res.GCodeLines)
-	if res.GCodeLines[n-2] != "G00 X150.500" || res.GCodeLines[n-1] != "G00 Z100.000" {
+	if res.GCodeLines[n-2] != "G00 X150.5" || res.GCodeLines[n-1] != "G00 Z100.0" {
 		t.Fatalf("exit lines = %q, %q", res.GCodeLines[n-2], res.GCodeLines[n-1])
 	}
 	lastTwo := res.Steps[len(res.Steps)-2:]
@@ -289,7 +291,7 @@ func TestTC01_StandardExample(t *testing.T) {
 	if !approx(g.ZRightAllowanceTop, -3.4, 1e-9) || !approx(g.ZLeftAllowanceTop, -70.6, 1e-9) {
 		t.Fatalf("geometry top allowance = %v/%v", g.ZRightAllowanceTop, g.ZLeftAllowanceTop)
 	}
-	if !approx(g.ZRightAllowanceBottom, -6.152, 1e-3) || !approx(g.ZLeftAllowanceBottom, -67.848, 1e-3) {
+	if !approx(g.ZRightAllowanceBottom, -6.15, 1e-3) || !approx(g.ZLeftAllowanceBottom, -67.85, 1e-3) {
 		t.Fatalf("geometry bottom allowance = %v/%v", g.ZRightAllowanceBottom, g.ZLeftAllowanceBottom)
 	}
 	if !approx(g.ToolWidth, 4, 1e-9) || !approx(g.ZStart, 3, 1e-9) {
@@ -321,23 +323,23 @@ func TestTC02_AsymmetricWalls(t *testing.T) {
 		leftNom := -(55 - tPos*(55-40))
 		wantRightBound := rightNom - aSide
 		wantLeftBound := leftNom + aSide
-		if !approx(layer.ZRightBound, wantRightBound, 0.002) {
+		if !approx(layer.ZRightBound, wantRightBound, 0.011) {
 			t.Fatalf("layer %d right bound = %v, want %v", layer.LayerIndex, layer.ZRightBound, wantRightBound)
 		}
-		if !approx(layer.ZLeftBound, wantLeftBound, 0.002) {
+		if !approx(layer.ZLeftBound, wantLeftBound, 0.011) {
 			t.Fatalf("layer %d left bound = %v, want %v", layer.LayerIndex, layer.ZLeftBound, wantLeftBound)
 		}
-		if !approx(layer.ZProgMax, wantRightBound-4, 0.002) {
+		if !approx(layer.ZProgMax, wantRightBound-4, 0.011) {
 			t.Fatalf("layer %d prog max = %v, want %v", layer.LayerIndex, layer.ZProgMax, wantRightBound-4)
 		}
-		if !approx(layer.ZProgMin, wantLeftBound, 0.002) {
+		if !approx(layer.ZProgMin, wantLeftBound, 0.011) {
 			t.Fatalf("layer %d prog min = %v, want %v", layer.LayerIndex, layer.ZProgMin, wantLeftBound)
 		}
 		wantMid := (layer.ZProgMin + layer.ZProgMax) / 2
-		if !approx(layer.ZMid, wantMid, 0.002) {
+		if !approx(layer.ZMid, wantMid, 0.011) {
 			t.Fatalf("layer %d mid = %v, want %v", layer.LayerIndex, layer.ZMid, wantMid)
 		}
-		if !approx(layer.AvailableW, wantRightBound-wantLeftBound, 0.002) {
+		if !approx(layer.AvailableW, wantRightBound-wantLeftBound, 0.011) {
 			t.Fatalf("layer %d available = %v, want %v", layer.LayerIndex, layer.AvailableW, wantRightBound-wantLeftBound)
 		}
 
@@ -356,14 +358,14 @@ func TestTC02_AsymmetricWalls(t *testing.T) {
 				maxZ = st.ToZ
 			}
 		}
-		if !approx(minZ, layer.ZProgMin, 0.002) || !approx(maxZ, layer.ZProgMax, 0.002) {
+		if !approx(minZ, layer.ZProgMin, 0.011) || !approx(maxZ, layer.ZProgMax, 0.011) {
 			t.Fatalf("layer %d cuts range [%v,%v] does not reach bounds [%v,%v]", layer.LayerIndex, minZ, maxZ, layer.ZProgMin, layer.ZProgMax)
 		}
 	}
-	if !approx(res.Layers[0].ZMid, -30.2447, 0.002) {
+	if !approx(res.Layers[0].ZMid, -30.2447, 0.006) {
 		t.Fatalf("layer 1 mid = %v, want -30.2447", res.Layers[0].ZMid)
 	}
-	if !approx(res.Layers[23].ZMid, -24.6021, 0.002) {
+	if !approx(res.Layers[23].ZMid, -24.6021, 0.006) {
 		t.Fatalf("layer 24 mid = %v, want -24.6021", res.Layers[23].ZMid)
 	}
 	if approx(res.Layers[0].ZMid, res.Layers[23].ZMid, 0.01) {
@@ -442,7 +444,7 @@ func TestTC03_DepthAndHorizontalRemainders(t *testing.T) {
 	for _, line := range res.GCodeLines {
 		lineSet[line] = true
 	}
-	for _, want := range []string{"G00 Z-10.900", "G00 Z-11.000", "G00 Z-4.100", "G00 Z-4.000", "G01 X20.000 F0.1"} {
+	for _, want := range []string{"G00 Z-10.9", "G00 Z-11.0", "G00 Z-4.1", "G00 Z-4.0", "G01 X20.0 F0.1"} {
 		if !lineSet[want] {
 			t.Fatalf("missing expected gcode line %q", want)
 		}
@@ -505,12 +507,12 @@ func TestTC04_DecimalPrecisionTrap(t *testing.T) {
 	}
 	lastCount := 0
 	for _, line := range res.GCodeLines {
-		if strings.HasPrefix(line, "G01 X49.000 ") {
+		if strings.HasPrefix(line, "G01 X49.0 ") {
 			lastCount++
 		}
 	}
 	if lastCount != 7 {
-		t.Fatalf("final X49.000 cuts = %d, want 7", lastCount)
+		t.Fatalf("final X49.0 cuts = %d, want 7", lastCount)
 	}
 }
 
@@ -550,7 +552,7 @@ func TestTC05_DeepLayerTruncation(t *testing.T) {
 	if is.Level != model.LevelWarning || is.Field != "w" {
 		t.Fatalf("truncation issue = %+v", is)
 	}
-	wantMsg := "第 19 层（目标直径 X21.000）可用槽宽 2.600 mm 小于刀宽 W，已自动停止更深层切削"
+	wantMsg := "第 19 层（目标直径 X21.0）可用槽宽 2.6 mm 小于刀宽 W，已自动停止更深层切削"
 	if is.Message != wantMsg {
 		t.Fatalf("truncation message = %q, want %q", is.Message, wantMsg)
 	}
@@ -560,12 +562,12 @@ func TestTC05_DeepLayerTruncation(t *testing.T) {
 		}
 	}
 	for _, line := range res.GCodeLines {
-		if strings.Contains(line, "X21.000") || strings.Contains(line, "X20.") {
+		if strings.Contains(line, "X21.0") || strings.Contains(line, "X20.") {
 			t.Fatalf("unexpected deep cut line %q", line)
 		}
 	}
 	n := len(res.GCodeLines)
-	if res.GCodeLines[n-2] != "G00 X140.000" || res.GCodeLines[n-1] != "G00 Z100.000" {
+	if res.GCodeLines[n-2] != "G00 X140.0" || res.GCodeLines[n-1] != "G00 Z100.0" {
 		t.Fatalf("exit lines = %q, %q", res.GCodeLines[n-2], res.GCodeLines[n-1])
 	}
 }
@@ -724,20 +726,20 @@ func TestTC08_NormalAllowanceMode(t *testing.T) {
 	if hRes.LayerCount != 18 || nRes.LayerCount != 18 {
 		t.Fatalf("layer counts horizontal/normal = %d/%d, want 18/18", hRes.LayerCount, nRes.LayerCount)
 	}
-	if !approx(hRes.Layers[0].ZRightBound, -4.85, 0.002) || !approx(hRes.Layers[0].ZLeftBound, -77.5, 0.002) {
+	if !approx(hRes.Layers[0].ZRightBound, -4.85, 0.006) || !approx(hRes.Layers[0].ZLeftBound, -77.5, 0.006) {
 		t.Fatalf("horizontal layer 1 bounds = [%v, %v], want [-77.5, -4.85]", hRes.Layers[0].ZLeftBound, hRes.Layers[0].ZRightBound)
 	}
 	wantNormalRight := -3.85 - math.Sqrt(1+1.7*1.7)
 	wantNormalLeft := -78.5 + math.Sqrt(10)
-	if !approx(nRes.Layers[0].ZRightBound, wantNormalRight, 0.002) {
+	if !approx(nRes.Layers[0].ZRightBound, wantNormalRight, 0.006) {
 		t.Fatalf("normal layer 1 right bound = %v, want %v", nRes.Layers[0].ZRightBound, wantNormalRight)
 	}
-	if !approx(nRes.Layers[0].ZLeftBound, wantNormalLeft, 0.002) {
+	if !approx(nRes.Layers[0].ZLeftBound, wantNormalLeft, 0.006) {
 		t.Fatalf("normal layer 1 left bound = %v, want %v", nRes.Layers[0].ZLeftBound, wantNormalLeft)
 	}
 	wantReduction := (math.Sqrt(1+1.7*1.7) - 1) + (math.Sqrt(10) - 1)
 	gotReduction := hRes.Layers[0].AvailableW - nRes.Layers[0].AvailableW
-	if !approx(gotReduction, wantReduction, 0.003) {
+	if !approx(gotReduction, wantReduction, 0.011) {
 		t.Fatalf("normal mode width reduction = %v, want %v", gotReduction, wantReduction)
 	}
 	for i := range hRes.Layers {
@@ -946,18 +948,32 @@ func TestMinimumResolutionValidation(t *testing.T) {
 		message string
 	}{
 		{
-			name:    "layer depth below 0.001",
-			mutate:  func(p *model.GrooveParams) { p.LayerDepth = "0.0009" },
+			name:    "layer depth below 0.01",
+			mutate:  func(p *model.GrooveParams) { p.LayerDepth = "0.009" },
 			code:    "ERR_N_MIN_RESOLUTION",
 			field:   "layerDepth",
-			message: "每层切深 n 不能小于最小分辨率 0.001 mm",
+			message: "每层切深 n 不能小于最小分辨率 0.01 mm",
 		},
 		{
-			name:    "step over below 0.001",
-			mutate:  func(p *model.GrooveParams) { p.StepOver = "0.0009" },
+			name:    "step over below 0.01",
+			mutate:  func(p *model.GrooveParams) { p.StepOver = "0.009" },
 			code:    "ERR_STEP_MIN_RESOLUTION",
 			field:   "stepOver",
-			message: "横向步距 S 不能小于最小分辨率 0.001 mm",
+			message: "横向步距 S 不能小于最小分辨率 0.01 mm",
+		},
+		{
+			name:    "feed 0.004 below 0.01",
+			mutate:  func(p *model.GrooveParams) { p.Feed = "0.004" },
+			code:    "ERR_FEED_MIN_RESOLUTION",
+			field:   "feed",
+			message: "切削进给速度 F 不能小于最小分辨率 0.01 mm/r",
+		},
+		{
+			name:    "feed 0.009 below 0.01",
+			mutate:  func(p *model.GrooveParams) { p.Feed = "0.009" },
+			code:    "ERR_FEED_MIN_RESOLUTION",
+			field:   "feed",
+			message: "切削进给速度 F 不能小于最小分辨率 0.01 mm/r",
 		},
 	}
 	for _, tc := range cases {
@@ -982,8 +998,9 @@ func TestMinimumResolutionValidation(t *testing.T) {
 		name   string
 		mutate func(p *model.GrooveParams)
 	}{
-		{name: "layer depth equals 0.001", mutate: func(p *model.GrooveParams) { p.LayerDepth = "0.001" }},
-		{name: "step over equals 0.001", mutate: func(p *model.GrooveParams) { p.StepOver = "0.001" }},
+		{name: "layer depth equals 0.01", mutate: func(p *model.GrooveParams) { p.LayerDepth = "0.01" }},
+		{name: "step over equals 0.01", mutate: func(p *model.GrooveParams) { p.StepOver = "0.01" }},
+		{name: "feed equals 0.01", mutate: func(p *model.GrooveParams) { p.Feed = "0.01" }},
 	}
 	for _, tc := range boundaries {
 		t.Run(tc.name, func(t *testing.T) {
@@ -991,7 +1008,7 @@ func TestMinimumResolutionValidation(t *testing.T) {
 			tc.mutate(&p)
 			_, issues, hasError := validate(p)
 			if hasError {
-				t.Fatalf("expected validate() to accept 0.001, issues=%+v", issues)
+				t.Fatalf("expected validate() to accept 0.01, issues=%+v", issues)
 			}
 		})
 	}
@@ -1035,14 +1052,14 @@ func TestUpwardRetractStepsUseRetractPhase(t *testing.T) {
 func TestStepLimitExceededClearsResult(t *testing.T) {
 	p := model.GrooveParams{
 		D1:            "100",
-		D2:            "99",
+		D2:            "94",
 		L1:            "1",
 		L2:            "70",
 		L3:            "1",
 		L4:            "68",
 		W:             "2.0",
 		LayerDepth:    "1",
-		StepOver:      "0.001",
+		StepOver:      "0.01",
 		Allowance:     "0",
 		Feed:          "0.1",
 		ZStart:        "3.0",
@@ -1117,7 +1134,7 @@ func TestWarnings(t *testing.T) {
 }
 
 func TestTC10_FanucFormatCompliance(t *testing.T) {
-	re := regexp.MustCompile(`^(G00|G01)( X-?\d+\.\d{3})?( Z-?\d+\.\d{3})?( F\d+\.\d+)?$`)
+	re := regexp.MustCompile(`^(G00|G01)( X-?\d+\.(?:0|\d[1-9]?))?( Z-?\d+\.(?:0|\d[1-9]?))?( F\d+\.(?:0|\d[1-9]?))?$`)
 	asym := standardParams()
 	asym.L1 = "2"
 	asym.L3 = "5"
@@ -1148,6 +1165,11 @@ func TestTC10_FanucFormatCompliance(t *testing.T) {
 			}
 			if strings.HasPrefix(line, "G00") && strings.Contains(line, " F") {
 				t.Fatalf("case %d line %d %q must not have F", ci, i+1, line)
+			}
+			for _, field := range strings.Split(line, " ") {
+				if field == "F0.0" {
+					t.Fatalf("case %d line %d %q has zero feed", ci, i+1, line)
+				}
 			}
 			for _, ch := range line {
 				if !strings.ContainsRune("G0123456789.-XZ F", ch) {
@@ -1454,11 +1476,12 @@ func TestFeedFormatting(t *testing.T) {
 		{"0.10", "F0.1"},
 		{"1", "F1.0"},
 		{"1.00", "F1.0"},
-		{"0.125", "F0.125"},
+		{"0.125", "F0.13"},
+		{"0.13", "F0.13"},
 		{"0.15000000000000002", "F0.15"},
 		{"0.12000000000000001", "F0.12"},
 		{"0.14000000000000001", "F0.14"},
-		{"0.123456", "F0.1235"},
+		{"0.123456", "F0.12"},
 		{"0.10001", "F0.1"},
 		{"1.99999", "F2.0"},
 		{"2.5000000000000004", "F2.5"},
@@ -1479,6 +1502,38 @@ func TestFeedFormatting(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("feed %q: no G01 lines found", tc.in)
+		}
+	}
+}
+
+func TestCoordFormatting(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"150", "150.0"},
+		{"220", "220.0"},
+		{"42.000", "42.0"},
+		{"3.000", "3.0"},
+		{"17.30", "17.3"},
+		{"36.60", "36.6"},
+		{"17.05", "17.05"},
+		{"56.55", "56.55"},
+		{"-42.45", "-42.45"},
+		{"2.250", "2.25"},
+		{"-12.646", "-12.65"},
+		{"12.644", "12.64"},
+		{"0", "0.0"},
+		{"-0.004", "0.0"},
+		{"-0.001", "0.0"},
+	}
+	for _, tc := range cases {
+		d, err := decimal.NewFromString(tc.in)
+		if err != nil {
+			t.Fatalf("parse %q: %v", tc.in, err)
+		}
+		if got := formatCoord(d); got != tc.want {
+			t.Fatalf("formatCoord(%q) = %q, want %q", tc.in, got, tc.want)
 		}
 	}
 }
